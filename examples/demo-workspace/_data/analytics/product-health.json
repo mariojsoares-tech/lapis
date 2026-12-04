@@ -1,0 +1,469 @@
+{
+  "dashboard": {
+    "slug": "product-health",
+    "title": "Product health",
+    "description": "Demo data. Fictional numbers for the Tandem demo workspace.",
+    "url": "https://tandem.example.com/analytics/product-health",
+    "project": "Tandem production",
+    "window": "Last 30 days"
+  },
+  "refreshed": "2026-11-30",
+  "sections": [
+    {
+      "heading": "Usage",
+      "tiles": [
+        {
+          "type": "bold_number",
+          "name": "MAU",
+          "description": "Managers and staff active in the last 30 days",
+          "current": 61840,
+          "previous": 58210,
+          "period_label": "last 30 days",
+          "playbook": {
+            "rising": [
+              "Check whether growth comes from new workspaces or more staff per workspace"
+            ],
+            "falling": [
+              "Look for a drop in schedule publishing first; staff follow managers"
+            ]
+          }
+        },
+        {
+          "type": "bold_number",
+          "name": "DAU",
+          "current": 21560,
+          "previous": 20480,
+          "period_label": "average per day"
+        },
+        {
+          "type": "line",
+          "name": "Schedules published",
+          "description": "North star: schedules published per day",
+          "series": [
+            {
+              "date": "2026-11-01",
+              "value": 320
+            },
+            {
+              "date": "2026-11-02",
+              "value": 651
+            },
+            {
+              "date": "2026-11-03",
+              "value": 515
+            },
+            {
+              "date": "2026-11-04",
+              "value": 494
+            },
+            {
+              "date": "2026-11-05",
+              "value": 561
+            },
+            {
+              "date": "2026-11-06",
+              "value": 493
+            },
+            {
+              "date": "2026-11-07",
+              "value": 307
+            },
+            {
+              "date": "2026-11-08",
+              "value": 326
+            },
+            {
+              "date": "2026-11-09",
+              "value": 672
+            },
+            {
+              "date": "2026-11-10",
+              "value": 538
+            },
+            {
+              "date": "2026-11-11",
+              "value": 523
+            },
+            {
+              "date": "2026-11-12",
+              "value": 592
+            },
+            {
+              "date": "2026-11-13",
+              "value": 514
+            },
+            {
+              "date": "2026-11-14",
+              "value": 312
+            },
+            {
+              "date": "2026-11-15",
+              "value": 331
+            },
+            {
+              "date": "2026-11-16",
+              "value": 698
+            },
+            {
+              "date": "2026-11-17",
+              "value": 566
+            },
+            {
+              "date": "2026-11-18",
+              "value": 552
+            },
+            {
+              "date": "2026-11-19",
+              "value": 618
+            },
+            {
+              "date": "2026-11-20",
+              "value": 529
+            },
+            {
+              "date": "2026-11-21",
+              "value": 316
+            },
+            {
+              "date": "2026-11-22",
+              "value": 340
+            },
+            {
+              "date": "2026-11-23",
+              "value": 730
+            },
+            {
+              "date": "2026-11-24",
+              "value": 597
+            },
+            {
+              "date": "2026-11-25",
+              "value": 578
+            },
+            {
+              "date": "2026-11-26",
+              "value": 639
+            },
+            {
+              "date": "2026-11-27",
+              "value": 541
+            },
+            {
+              "date": "2026-11-28",
+              "value": 323
+            },
+            {
+              "date": "2026-11-29",
+              "value": 356
+            },
+            {
+              "date": "2026-11-30",
+              "value": 345,
+              "partial": true
+            }
+          ]
+        },
+        {
+          "type": "stickiness",
+          "name": "Days active per month",
+          "buckets": [
+            {
+              "interval": 1,
+              "users": 9800
+            },
+            {
+              "interval": 2,
+              "users": 7400
+            },
+            {
+              "interval": 3,
+              "users": 6100
+            },
+            {
+              "interval": 4,
+              "users": 5200
+            },
+            {
+              "interval": 5,
+              "users": 4700
+            },
+            {
+              "interval": 6,
+              "users": 4300
+            },
+            {
+              "interval": 7,
+              "users": 4100
+            },
+            {
+              "interval": 8,
+              "users": 3800
+            },
+            {
+              "interval": 9,
+              "users": 3500
+            },
+            {
+              "interval": 10,
+              "users": 3300
+            },
+            {
+              "interval": 11,
+              "users": 3000
+            },
+            {
+              "interval": 12,
+              "users": 2800
+            },
+            {
+              "interval": 13,
+              "users": 2650
+            },
+            {
+              "interval": 14,
+              "users": 2500
+            },
+            {
+              "interval": 15,
+              "users": 2400
+            },
+            {
+              "interval": 16,
+              "users": 2300
+            },
+            {
+              "interval": 17,
+              "users": 2250
+            },
+            {
+              "interval": 18,
+              "users": 2200
+            },
+            {
+              "interval": 19,
+              "users": 2150
+            },
+            {
+              "interval": 20,
+              "users": 2100
+            },
+            {
+              "interval": 21,
+              "users": 2050
+            },
+            {
+              "interval": 22,
+              "users": 2000
+            },
+            {
+              "interval": 23,
+              "users": 1980
+            },
+            {
+              "interval": 24,
+              "users": 1950
+            },
+            {
+              "interval": 25,
+              "users": 1900
+            },
+            {
+              "interval": 26,
+              "users": 1880
+            },
+            {
+              "interval": 27,
+              "users": 1850
+            },
+            {
+              "interval": 28,
+              "users": 1820
+            },
+            {
+              "interval": 29,
+              "users": 1800
+            },
+            {
+              "interval": 30,
+              "users": 1780
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Managers",
+      "tiles": [
+        {
+          "type": "bold_number",
+          "name": "Time-off approval time (hours)",
+          "description": "Median hours from request to decision",
+          "current": 31,
+          "previous": 26,
+          "period_label": "median",
+          "playbook": {
+            "rising": [
+              "Check request volume per manager; seasonal peaks push this up",
+              "Compare Multi-site with Single-site, the gap is the mobile approvals case"
+            ],
+            "falling": [
+              "Confirm it is not fewer requests rather than faster answers"
+            ]
+          }
+        },
+        {
+          "type": "bold_number",
+          "name": "Manager sessions on mobile (%)",
+          "current": 62,
+          "previous": 59,
+          "period_label": "share of sessions"
+        },
+        {
+          "type": "bars",
+          "name": "Requests by type",
+          "series_names": [
+            "Time off",
+            "Swap (logged by manager)"
+          ],
+          "weeks": [
+            {
+              "date": "2026-10-12",
+              "values": [
+                410,
+                180
+              ]
+            },
+            {
+              "date": "2026-10-19",
+              "values": [
+                432,
+                175
+              ]
+            },
+            {
+              "date": "2026-10-26",
+              "values": [
+                455,
+                190
+              ]
+            },
+            {
+              "date": "2026-11-02",
+              "values": [
+                470,
+                205
+              ]
+            },
+            {
+              "date": "2026-11-09",
+              "values": [
+                498,
+                214
+              ]
+            },
+            {
+              "date": "2026-11-16",
+              "values": [
+                515,
+                231
+              ]
+            },
+            {
+              "date": "2026-11-23",
+              "values": [
+                540,
+                226
+              ]
+            },
+            {
+              "date": "2026-11-30",
+              "values": [
+                566,
+                248
+              ]
+            }
+          ],
+          "note": "Swaps only appear when a manager records them by hand."
+        }
+      ]
+    },
+    {
+      "heading": "Coverage",
+      "tiles": [
+        {
+          "type": "funnel",
+          "name": "Shift fill rate",
+          "description": "Open shifts posted, claimed and approved",
+          "steps": [
+            {
+              "name": "Open shift posted",
+              "count": 4820,
+              "conversion": 1
+            },
+            {
+              "name": "Claimed",
+              "count": 4190,
+              "conversion": 0.869
+            },
+            {
+              "name": "Approved",
+              "count": 3950,
+              "conversion": 0.82
+            }
+          ],
+          "median_time_to_convert_seconds": 15840,
+          "playbook": {
+            "watch": [
+              "Claimed but not approved is manager latency, not staff interest"
+            ]
+          }
+        },
+        {
+          "type": "share",
+          "name": "Platform mix",
+          "segments": [
+            {
+              "label": "iOS",
+              "value": 31200
+            },
+            {
+              "label": "Android",
+              "value": 18900
+            },
+            {
+              "label": "Web",
+              "value": 11740
+            }
+          ],
+          "total_label": "monthly active users"
+        },
+        {
+          "type": "ranked_bars",
+          "name": "Top integrations",
+          "items": [
+            {
+              "label": "CSV export",
+              "value": 1720,
+              "sub": "generic layout"
+            },
+            {
+              "label": "Point of sale sync",
+              "value": 960
+            },
+            {
+              "label": "Calendar feed",
+              "value": 540
+            },
+            {
+              "label": "Payroll layouts (pilot)",
+              "value": 6,
+              "sub": "behind a flag"
+            }
+          ],
+          "unit": " workspaces",
+          "note": "Workspaces using each integration in the last 30 days."
+        }
+      ]
+    }
+  ]
+}

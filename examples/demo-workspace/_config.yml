@@ -1,0 +1,7 @@
+# Lapis · root config.
+# Managed by the UI and by skills. Hand-edits survive but may be overwritten.
+
+active_opportunity: manager-mobile-approvals
+skill_defaults:
+  output_format: markdown
+  frontmatter: true

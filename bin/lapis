@@ -1,0 +1,157 @@
+#!/usr/bin/env bash
+# Start Lapis in the background and open the browser to localhost:5173.
+#   bin/lapis          check requirements, install if needed, start
+#   bin/lapis update   get the latest version (git copies)
+# Safe to run multiple times: if this copy is already up, it just opens the browser.
+set -u
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && /bin/pwd -P)"
+APP_DIR="$ROOT_DIR/.app"
+PID_FILE="$APP_DIR/.lapis.pid"
+LOG_FILE="$APP_DIR/.lapis.log"
+STAMP="$APP_DIR/node_modules/.lapis-install"
+HEALTH_URL="http://127.0.0.1:${PORT:-5174}/api/health"
+WEB_PORT="${LAPIS_WEB_PORT:-5173}"
+WEB_URL="http://localhost:$WEB_PORT"
+
+update() {
+  if [[ ! -d "$ROOT_DIR/.git" ]]; then
+    echo "This copy came from Download ZIP, so it cannot update itself."
+    echo "  1. Stop this copy: bin/lapis-stop"
+    echo "  2. On GitHub choose Code, then Download ZIP, and unzip it."
+    echo "  3. Run bin/lapis in the new folder."
+    echo "Your work is kept outside the app folder and is not affected."
+    exit 0
+  fi
+  cd "$ROOT_DIR"
+  local edited
+  edited="$(git status --porcelain --untracked-files=no)"
+  if [[ -n "$edited" ]]; then
+    echo "You have edited files that came with Lapis, so nothing was changed:"
+    echo "$edited"
+    echo "Copy your version somewhere safe, undo the edit, then run bin/lapis update again."
+    exit 1
+  fi
+  if ! git fetch --quiet || ! git merge-base --is-ancestor HEAD '@{upstream}'; then
+    echo "Could not update. Nothing was changed."
+    echo "Check your internet connection. If you made your own commits here, update with git yourself."
+    exit 1
+  fi
+  "$ROOT_DIR/bin/lapis-stop"
+  git merge --ff-only --quiet '@{upstream}' || exit 1
+  echo "Lapis is up to date. Run bin/lapis to start it."
+}
+
+if [[ "${1:-}" == "update" ]]; then
+  # One block, so bash has read it all before the files change under it.
+  { update; exit 0; }
+elif [[ -n "${1:-}" ]]; then
+  echo "Usage: bin/lapis [update]"
+  exit 1
+fi
+
+missing=0
+node_major=""
+if command -v node >/dev/null 2>&1; then
+  node_major="$(node -v | sed 's/^v//; s/\..*//')"
+fi
+if [[ -z "$node_major" ]] || ! command -v npm >/dev/null 2>&1; then
+  echo "Lapis needs Node 20 or newer. Download the macOS installer from https://nodejs.org, run it, then open a new Terminal window."
+  missing=1
+elif [[ "$node_major" -lt 20 ]]; then
+  echo "Lapis needs Node 20 or newer, and this Mac has $(node -v). Install the current version from https://nodejs.org."
+  missing=1
+fi
+if ! command -v claude >/dev/null 2>&1; then
+  echo "Lapis needs Claude Code. Install it from https://code.claude.com/docs/en/setup, then run \`claude\` once in Terminal and complete /login."
+  missing=1
+fi
+[[ "$missing" -eq 0 ]] || exit 1
+
+install_if_needed() {
+  local want
+  want="$(shasum "$APP_DIR/package-lock.json" | cut -d' ' -f1)"
+  [[ -f "$STAMP" && "$(cat "$STAMP")" == "$want" ]] && return 0
+  echo "Installing what Lapis needs (a minute or two)..."
+  rm -f "$STAMP"
+  if ! (cd "$APP_DIR" && npm install --no-audit --no-fund --no-save); then
+    echo "The install failed. Check your internet connection and run bin/lapis again."
+    exit 1
+  fi
+  echo "$want" > "$STAMP"
+}
+
+# The workspace this run would serve, resolved the way the server does
+# (.app/server/paths.ts).
+EXPECTED_ROOT="$(node -e '
+  const path = require("path"), os = require("os"), fs = require("fs");
+  const [appRoot, own] = process.argv.slice(1);
+  if (own) { process.stdout.write(path.resolve(own)); process.exit(0); }
+  const preferred = path.join(os.homedir(), "Lapis");
+  const a = appRoot.toLowerCase(), b = preferred.toLowerCase();
+  const overlaps = a === b || a.startsWith(b + "/") || b.startsWith(a + "/");
+  const other = preferred + " Workspace";
+  const taken = overlaps || fs.existsSync(other) || fs.existsSync(path.join(preferred, "bin", "lapis"));
+  process.stdout.write(taken ? other : preferred);
+' "$ROOT_DIR" "${LAPIS_WORKSPACE:-}")"
+# Absolute, because npm start runs from .app/.
+[[ -n "${LAPIS_WORKSPACE:-}" ]] && export LAPIS_WORKSPACE="$EXPECTED_ROOT"
+
+echo "Your work is saved in: $EXPECTED_ROOT"
+
+if [[ -n "${LAPIS_CHECK_ONLY:-}" ]]; then
+  install_if_needed
+  exit 0
+fi
+
+health() { curl -s --max-time 1 "$HEALTH_URL" 2>/dev/null; }
+
+field() {
+  node -e '
+    let s = "";
+    process.stdin.on("data", (d) => (s += d)).on("end", () => {
+      try { process.stdout.write(String(JSON.parse(s)[process.argv[1]] || "")); } catch {}
+    });' "$1"
+}
+
+RUNNING="$(health)"
+if [[ -n "$RUNNING" ]]; then
+  # Whatever answers must be this copy serving this workspace, not a demo or an
+  # older download; otherwise the browser would show the wrong thing.
+  root="$(printf '%s' "$RUNNING" | field root)"
+  app_root="$(printf '%s' "$RUNNING" | field appRoot)"
+  if [[ "$root" != "$EXPECTED_ROOT" || "$app_root" != "$ROOT_DIR" ]]; then
+    echo "Something else is already running on port ${PORT:-5174}: an older copy of Lapis, the demo, or another app."
+    echo "  Stop it first with bin/lapis-stop (or Ctrl+C in its Terminal window), then run bin/lapis again."
+    exit 1
+  fi
+  echo "Lapis is already running."
+else
+  if lsof -nP -iTCP:"$WEB_PORT" -sTCP:LISTEN >/dev/null 2>&1; then
+    echo "Something is already using port $WEB_PORT, perhaps part of an older copy of Lapis."
+    echo "  Run bin/lapis-stop, or close the other app, then run bin/lapis again."
+    exit 1
+  fi
+  install_if_needed
+  echo "Starting Lapis..."
+  cd "$APP_DIR"
+  # Detach with nohup so closing the terminal does not kill the server.
+  nohup npm start > "$LOG_FILE" 2>&1 &
+  echo $! > "$PID_FILE"
+  disown 2>/dev/null || true
+
+  # Wait up to ~30 seconds for the server to respond.
+  for _ in $(seq 1 60); do
+    [[ -n "$(health)" ]] && break
+    sleep 0.5
+  done
+
+  if [[ -z "$(health)" ]]; then
+    echo "Server did not come up in time. Check the log:"
+    echo "  $LOG_FILE"
+    exit 1
+  fi
+fi
+
+echo "Open: $WEB_URL"
+open "$WEB_URL"

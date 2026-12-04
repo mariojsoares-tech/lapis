@@ -1,0 +1,38 @@
+{
+  "name": "lapis",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "concurrently -k -n server,web -c blue,green \"npm run server\" \"npm run web\"",
+    "demo": "tsx scripts/run-demo.ts",
+    "server": "tsx watch server/index.ts",
+    "web": "vite",
+    "build": "vite build",
+    "test:handshake": "node scripts/handshake-test.mjs",
+    "test": "tsx --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "chokidar": "^3.6.0",
+    "fastify": "^4.27.0",
+    "js-yaml": "^4.1.0",
+    "marked": "^18.0.4",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.30.3"
+  },
+  "devDependencies": {
+    "@types/js-yaml": "^4.0.9",
+    "@types/node": "^20.12.7",
+    "@types/react": "^18.3.3",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^4.3.0",
+    "concurrently": "^8.2.2",
+    "tsx": "^4.11.0",
+    "typescript": "^5.4.5",
+    "vite": "^5.2.11"
+  }
+}

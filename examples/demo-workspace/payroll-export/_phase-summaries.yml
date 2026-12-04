@@ -1,0 +1,11 @@
+# One-line synthesis per phase, shown at the top of each timeline section.
+# Auto-generated from the phase's cards. Regenerated when those cards change.
+
+feedback: ""
+opportunity: "Office managers rebuild our generic export every pay period; payroll is the top reason Multi-site accounts leave for Rotaquill."
+research: ""
+roadmap: "Committed as RM-19: CSV exports in three provider layouts with workspace rounding, API sync out of scope."
+prototyping: ""
+design: "Business case approved and export flow designed: period picker, provider layout, preview, and a block on unapproved hours."
+development: "Built and in pilot with six Multi-site customers; an overtime rounding bug is in review before wider rollout."
+measurement: "Success is fewer manual steps for existing customers: provider layout adoption, clean imports, and payroll tickets below 30 a month."

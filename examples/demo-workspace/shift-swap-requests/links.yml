@@ -1,0 +1,8 @@
+# External references for this opportunity. Human-maintained.
+# The UI reads jira_tickets to render live ticket status inline.
+
+roadmap_url: null                  # not on the roadmap yet
+roadmap_id: null
+jira_tickets: []
+urls: []
+related: [manager-mobile-approvals]

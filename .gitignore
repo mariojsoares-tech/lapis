@@ -1,0 +1,25 @@
+# Lapis: only the app is versioned. Your work content stays on your machine.
+# Everything at the repo root is ignored by default; the app is re-included below.
+/*
+
+!/.gitignore
+!/LICENSE
+!/README.md
+!/.app/
+!/_bin/
+!/bin/
+!/_skills/
+!/_templates/
+!/docs/
+!/examples/
+
+# Local-only: your workspace and the throwaway demo copy.
+/workspace/
+/.demo-run/
+
+# Build output and OS/runtime noise.
+.app/node_modules/
+.app/dist/
+.DS_Store
+*.log
+*.pid

@@ -1,0 +1,158 @@
+# Lapis
+
+A local workspace for product managers: one folder per product opportunity, from raw feedback to a measured launch, with Claude Code as the thinking partner. Everything is plain Markdown, YAML and JSONL on your disk, and the web app is only a viewer and editor over those files.
+
+![Home](docs/screenshots/home.png)
+
+| | |
+|---|---|
+| ![An opportunity](docs/screenshots/opportunity.png) | ![Onboarding](docs/screenshots/onboarding.png) |
+| ![Present mode](docs/screenshots/present.png) | |
+
+## Install (Mac)
+
+You need Terminal, about ten minutes and a Claude plan.
+
+**1. Install two things, once.**
+
+- **Node 20 or newer:** download the macOS installer from [nodejs.org](https://nodejs.org) and run it.
+- **Claude Code:** follow the [official setup page](https://code.claude.com/docs/en/setup). Then open Terminal, type `claude`, and complete `/login`.
+
+**2. Get Lapis.** Either of these:
+
+- **Download ZIP:** on GitHub choose **Code**, then **Download ZIP**, and unzip it. In Terminal, type `cd ` (with the space), drag the unzipped folder onto the window and press Return.
+- **Git:**
+
+```bash
+git clone https://github.com/mariojsoares-tech/lapis.git lapis-app
+```
+
+```bash
+cd lapis-app
+```
+
+**3. Start it.**
+
+```bash
+bin/lapis
+```
+
+The first run installs what Lapis needs, then opens your browser. Lapis walks you through a short interview about you and your product. If anything is missing, it says what to do.
+
+**Stop it** with:
+
+```bash
+bin/lapis-stop
+```
+
+**Your work is saved in `~/Lapis`** (a folder called Lapis in your home folder), not inside the app folder. Back that folder up. `bin/lapis` prints the exact path when it starts. (If the app itself sits in `~/Lapis`, your work goes to `~/Lapis Workspace`.)
+
+### Update
+
+- **Git copy:** run `bin/lapis update`, then `bin/lapis`. If you edited files that came with Lapis (a skill or a template), it stops and changes nothing.
+- **ZIP copy:** run `bin/lapis-stop`, download the ZIP again, unzip it and run `bin/lapis` in the new folder. Your work stays in `~/Lapis`. Edits you made to built-in skills or templates do not carry over.
+
+### Try the demo first
+
+Run `bin/lapis` once, then `bin/lapis-stop`, then:
+
+```bash
+cd .app && npm run demo
+```
+
+This copies a fictional workspace ("Tandem", a shift-scheduling SaaS) into `.demo-run/` with its dates moved to today, and starts Lapis on it at http://localhost:5173. Three opportunities, meetings, tasks, a competitor watch and an analytics snapshot, all invented. Refresh buttons and automatic summaries are off; chat and skills still call Claude. The copy is wiped on every run and never touches `~/Lapis`. Press Ctrl+C to stop.
+
+## How Lapis uses Claude
+
+Lapis does not call any AI API itself. Every chat and skill runs the `claude` command (Claude Code) as a headless child process and streams the answer to the browser, using your login, plan and connectors.
+
+Start it from Terminal: the app uses the `claude` on the PATH of the shell that launched it. If Claude Code is missing or signed out, the welcome screen and a banner say so.
+
+To let Analytics read your analytics tool, connect that tool to Claude Code first, with `claude mcp add ...` or a claude.ai connector. See [Integrations](#integrations).
+
+The first time, every page sends you to `/welcome`. The **Context** page (`/context`) shows and edits your answers later, and has **Redo onboarding**. Logs for the background run are in `.app/.lapis.log`.
+
+## How it works
+
+**Files are the source of truth.** A workspace is a folder: `_context/` holds who you are, `_meetings/` and `_tasks/` hold meetings and personal tasks, `_data/` holds generated data, and every other top-level folder is one opportunity, with dated Markdown cards that carry YAML frontmatter. Nothing lives in a database. If the app disappeared, the folders would still read fine, and you can edit them in any editor. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the full layout.
+
+**Phases.** An opportunity moves through Feedback, Opportunity, Research, Roadmap, Prototyping, Design, Development and Measurement, with Meetings that mention it shown alongside. Later phases unlock when their prerequisites have at least one card, and a "Next step" box suggests the command for the first empty, unlocked phase.
+
+**Skills.** Each chat command that produces a document is a `SKILL.md` prompt in `_skills/`. The server reads it at run time, appends an output policy and a `<pm-context>` block built from your context files, runs it through Claude Code, and saves the result as a card in the active opportunity. Skills never assume an industry; your company, segments, tools and writing voice come from `_context/`.
+
+**Marker pattern.** The model never writes files itself. A skill emits its document between `<<<ARTIFACT>>>` markers (and onboarding emits context files between `<<<CONTEXT_FILE>>>` markers); the server parses the block, validates the name and path, and writes it atomically. A revision such as `/opportunity-revise` overwrites a card in place and first moves the old version to `_revisions/`.
+
+## Skills
+
+Type `/` in the chat to see them, or use the suggested buttons the lifecycle shows. Arguments follow the command.
+
+| Command | What it does |
+|---|---|
+| `/opportunity-writer` | Turns raw feedback or an insight into a scored opportunity (ICE frontmatter plus the standard sections) |
+| `/opportunity-revise` | Revises the latest opportunity in place, using the council verdict or the recent chat |
+| `/market-research` | Competitive and market research with live web search, citations and a confidence rating |
+| `/positioning-ideas` | Positioning statements built on the market-research card |
+| `/llm-council` | Five advisors review a high-stakes question; a chairman returns a verdict with required revisions |
+| `/roadmap-item-writer` | Turns an opportunity into a roadmap item |
+| `/design-task-writer` | Writes a design task for your tracker |
+| `/business-case` | Assembles a business case from everything in the opportunity folder |
+| `/measure` | Measurement plan for a shipped opportunity |
+| `/feedback-reply` | Drafts a reply to user feedback, always behind a DRAFT banner |
+| `/meeting` | Turns a transcript into a structured meeting record, with decisions and next steps |
+| `/brainstorm` and `/brainstorm-end` | Persistent sparring-partner mode in the current chat |
+| `/log`, `/forward`, `/park`, `/decision` | Append entries to the opportunity's thinking log |
+| `/feedback`, `/prototype`, `/development` | Save a link as a feedback, prototype or development card |
+
+Two more skills run without a slash command: `onboarding` (the first-run interview) and `competitor-watch-refresh` (the weekly competitor refresh, also callable by hand). To add your own, see [`_skills/README.md`](_skills/README.md).
+
+## Integrations
+
+All are optional. A module you do not configure disappears from the menu and Home, and asking for its data returns an empty list or a clean 404 instead of an error.
+
+| Integration | What Lapis does | What it needs |
+|---|---|---|
+| Tracker, roadmap, docs | Links on cards, a tracker base URL for ticket links, and the target tool named in the design-task, roadmap-item and business-case skills | Nothing. They are URLs and names in `lapis.yml`; Lapis does not call those tools |
+| Analytics | Renders dashboard snapshots (`_data/analytics/<slug>.json`). "Refresh now" has Claude read the dashboard and rewrite the snapshot | Your analytics tool connected to Claude Code through MCP. Lapis finds the connector by matching its name against `tool` in `lapis.yml`; set `mcp_tools` only to override that list. See [docs/analytics-snapshot.md](docs/analytics-snapshot.md) and `_bin/refresh-analytics.sh` |
+| Competitor watch | Weekly digest per domain. You run the first refresh by hand; after that it refreshes weekly while the server is running, and on demand | Only the CLI's own `WebSearch` and `WebFetch`. No connector |
+| Help center | `/feedback-reply` searches the URL you configure | Nothing beyond the URL |
+
+## Privacy
+
+Everything stays on your machine. Opportunities, meetings, tasks, data, chat history and context are files in `~/Lapis`, outside the app folder. The only network traffic is what Claude Code itself does: your prompts and the context blocks go to Anthropic through your own login, plus any web search or connector a skill uses. 
+
+The local API is locked to this machine and to the Lapis UI:
+
+- The server listens on `127.0.0.1` only, so other devices on your network cannot reach it.
+- No CORS is enabled. The browser talks to the API through the Vite proxy on the same origin, so other websites you visit cannot read its responses.
+- Requests whose `Host` header is not `localhost`, `127.0.0.1` or `[::1]` are refused. This blocks DNS-rebinding attacks.
+- Requests that carry an `Origin` other than Lapis itself (`http://localhost:5173`, `http://127.0.0.1:5173`, or the API port) are refused. This stops other sites from sending writes or starting Claude runs.
+- Headless Claude runs never bypass permissions. Each one pre-approves only the tools it needs and denies shell and file-writing tools. The model never writes files itself; the server or script does. The automatic competitor refresh reads web pages, so it only starts for a domain after you have refreshed that domain by hand once.
+
+## Cost notes
+
+Lapis runs on your own Claude plan, so every chat turn and skill run counts against your usage. The composer shows your session and weekly usage as the CLI reports it. Models are fixed per command: Opus for core thinking (overridable with `ANTHROPIC_MODEL` or `models.default` in `lapis.yml`), Sonnet for meetings, tasks, design tasks and feedback replies, Haiku for background summaries. **`/llm-council` and `/business-case` are the heavy ones:** slower, and `/llm-council` also starts five sub-advisors. They use your default model. To run them on Fable (slower still, needs usage credits), add this to `lapis.yml`:
+
+```yaml
+models:
+  heavy: claude-fable-5-1
+```
+
+## Experimental: Share as page
+
+Research, council, positioning and measurement cards have **Share as page** in their menu. It asks Claude Code to publish the card as a private claude.ai artifact (`_bin/share-card.sh`). This depends on `CLAUDE_CODE_ENTRYPOINT=claude-desktop`, an undocumented switch of the CLI, so it can break after a CLI update.
+
+## Configuration
+
+| Variable | Meaning |
+|---|---|
+| `LAPIS_WORKSPACE` | Path of your workspace (default `~/Lapis`) |
+| `LAPIS_DEMO=1` | Demo mode, set by `npm run demo` |
+| `CLAUDE_BIN` | The Claude Code executable (default `claude`) |
+| `ANTHROPIC_MODEL` | Model for chat and most skills (default `claude-opus-5-5`) |
+| `PORT` | API port (default `5174`; the web app is on `5173`) |
+
+Run the tests and the type check from `.app/` with `npm test` and `npx tsc --noEmit`.
+
+## License
+
+MIT · Built by Mário Soares

@@ -1,0 +1,10 @@
+Sam: Thanks both. Quick one today: how is the pilot going, and is anything blocking a wider rollout?
+Jo: Five of the six imported the first file with no edits. The sixth is the clinic group. Their overtime was off by a few minutes per shift.
+Sam: Off how?
+Jo: We rounded with the provider's default, fifteen minutes, but their workspace rounds to five. The fix is in review.
+Elena: They noticed because their office manager still checks every line by hand. She said that is the habit she wants to lose.
+Sam: Then we hold the pilot at six until the fix ships. And rounding always comes from the workspace setting. Agreed?
+Jo: Agreed. I will re-run their last export once it is merged.
+Elena: Two customers also asked to reorder columns. Their provider accepts any order but their accountant expects a specific one.
+Sam: Let me send everyone the column mapping first, so we know exactly what each file contains. Then we decide whether reordering is worth it.
+Elena: I already have the list of which provider each of them uses. I will share it after the call.

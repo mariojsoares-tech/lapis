@@ -1,0 +1,8 @@
+# External references for this opportunity. Human-maintained.
+# The UI reads jira_tickets to render live ticket status inline.
+
+roadmap_url: "{{roadmap_url}}"   # full link to the roadmap item
+roadmap_id: null                   # e.g. "OPP-014". Optional human reference.
+jira_tickets: []                   # e.g. ["PROJ-123", "PROJ-456"]
+urls: []                           # supporting research, articles, internal docs
+related: []                        # other opportunity slugs that touch this one

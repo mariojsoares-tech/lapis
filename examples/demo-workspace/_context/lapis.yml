@@ -1,0 +1,33 @@
+# Demo workspace for Tandem, a fictional company. Every name, number and link is made up.
+pm_name: Sam
+company_name: Tandem
+products: [Web App, Mobile App, Integrations]
+spelling: en-US
+segments: [Single-site, Multi-site, Franchise]
+integrations:
+  tracker:
+    kind: jira
+    base_url: "https://tandem.example.com/tracker"
+    design_project_key: DSN
+  roadmap:
+    kind: productboard
+    base_url: "https://tandem.example.com/roadmap"
+  analytics:
+    tool: PostHog
+    dashboards:
+      - slug: product-health
+        title: Product health
+        url: "https://tandem.example.com/analytics/product-health"
+        instructions: "Schedules published per day is the north star. Then check the shift fill rate funnel and how long managers take to approve time off. A good week: schedules up, fill rate above 80%, approvals under a day."
+  competitor_watch:
+    domains:
+      - id: market
+        title: Scheduling tools
+        subtitle: "Shift scheduling for small hourly teams"
+        companies:
+          - name: Shiftwren
+            url: "https://shiftwren.example.com"
+          - name: Rotaquill
+            url: "https://rotaquill.example.com"
+          - name: Clockfern
+            url: "https://clockfern.example.com"

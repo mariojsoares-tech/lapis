@@ -1,0 +1,131 @@
+{
+  "domain": {
+    "id": "market",
+    "title": "Scheduling tools",
+    "subtitle": "Shift scheduling for small hourly teams"
+  },
+  "description": "Demo data. Fictional companies, events and prices for the Tandem demo workspace.",
+  "refreshed": "2026-11-30",
+  "companies": [
+    {
+      "id": "shiftwren",
+      "name": "Shiftwren",
+      "color": "#2f6fb0",
+      "initials": "SH",
+      "tag": "Closest rival \u00b7 mobile first",
+      "latest": {
+        "date": "2026-11-27",
+        "headline": "Approve swaps from the notification",
+        "url": "https://shiftwren.example.com/releases/latest"
+      },
+      "events": [
+        {
+          "date": "2026-11-27",
+          "title": "Approve swaps from the notification",
+          "summary": "Managers can now approve shift swaps directly from the push notification, with a cover warning.",
+          "url": "https://shiftwren.example.com/releases/latest"
+        },
+        {
+          "date": "2026-11-11",
+          "title": "Starter plan price cut",
+          "summary": "Starter drops to $2.50 per user per month for teams under 15.",
+          "url": "https://shiftwren.example.com/pricing"
+        },
+        {
+          "date": "2026-10-17",
+          "title": "Multi-location dashboard",
+          "summary": "New view comparing labor cost across locations.",
+          "url": "https://shiftwren.example.com/blog/multi-location"
+        }
+      ],
+      "url": "https://shiftwren.example.com"
+    },
+    {
+      "id": "rotaquill",
+      "name": "Rotaquill",
+      "color": "#7a4fa3",
+      "initials": "RO",
+      "tag": "Larger teams \u00b7 payroll depth",
+      "latest": {
+        "date": "2026-11-24",
+        "headline": "Two more payroll providers",
+        "url": "https://rotaquill.example.com/blog/payroll-partners"
+      },
+      "events": [
+        {
+          "date": "2026-11-24",
+          "title": "Two more payroll providers",
+          "summary": "Direct payroll sync now covers five providers.",
+          "url": "https://rotaquill.example.com/blog/payroll-partners"
+        },
+        {
+          "date": "2026-10-28",
+          "title": "Swap approvals on mobile",
+          "summary": "Shift swap approvals added to the manager app.",
+          "url": "https://rotaquill.example.com/releases/mobile"
+        }
+      ],
+      "url": "https://rotaquill.example.com"
+    },
+    {
+      "id": "clockfern",
+      "name": "Clockfern",
+      "color": "#2e8b6e",
+      "initials": "CL",
+      "tag": "Time clock first \u00b7 single sites",
+      "latest": {
+        "date": "2026-11-18",
+        "headline": "Scheduling templates",
+        "url": "https://clockfern.example.com/changelog/templates"
+      },
+      "events": [
+        {
+          "date": "2026-11-18",
+          "title": "Scheduling templates",
+          "summary": "Reusable weekly templates for repeat schedules.",
+          "url": "https://clockfern.example.com/changelog/templates"
+        }
+      ],
+      "url": "https://clockfern.example.com"
+    }
+  ],
+  "top_changes": [
+    {
+      "company": "Shiftwren",
+      "date": "2026-11-27",
+      "headline": "Approve swaps from the notification",
+      "why": "Raises the bar for our mobile approvals: notification actions plus a cover warning. Our cover impact view has to be clearly better.",
+      "url": "https://shiftwren.example.com/releases/latest"
+    },
+    {
+      "company": "Rotaquill",
+      "date": "2026-11-24",
+      "headline": "Two more payroll providers",
+      "why": "Payroll is why Multi-site accounts leave for Rotaquill. Our CSV layouts cover the common providers but not direct sync.",
+      "url": "https://rotaquill.example.com/blog/payroll-partners"
+    }
+  ],
+  "pricing": [
+    {
+      "company": "Shiftwren",
+      "entry": "$2.50 / user / mo",
+      "top": "$6 / user / mo",
+      "note": "Entry price cut this month; swap approvals in every plan.",
+      "url": "https://shiftwren.example.com/pricing"
+    },
+    {
+      "company": "Rotaquill",
+      "entry": "$4 / user / mo",
+      "top": "Custom",
+      "note": "Payroll sync only on the top plan.",
+      "url": "https://rotaquill.example.com/pricing"
+    },
+    {
+      "company": "Clockfern",
+      "entry": "Free up to 10 users",
+      "top": "$5 / user / mo",
+      "note": "Scheduling is an add-on to the time clock.",
+      "url": "https://clockfern.example.com/pricing"
+    }
+  ]
+}

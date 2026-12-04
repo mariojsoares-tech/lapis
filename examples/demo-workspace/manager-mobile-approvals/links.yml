@@ -1,0 +1,8 @@
+# External references for this opportunity. Human-maintained.
+# The UI reads jira_tickets to render live ticket status inline.
+
+roadmap_url: "https://tandem.example.com/roadmap/items/RM-27"
+roadmap_id: "RM-27"
+jira_tickets: []
+urls: []
+related: [shift-swap-requests]

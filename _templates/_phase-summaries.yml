@@ -1,0 +1,10 @@
+# One-line synthesis per phase, shown at the top of each timeline section.
+# Edit by hand or let Claude update during chat. Empty entries hide.
+
+feedback: ""
+opportunity: ""
+research: ""
+roadmap: ""
+design: ""
+development: ""
+measurement: ""

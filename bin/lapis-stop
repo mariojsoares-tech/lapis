@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Stop Lapis: the one this copy started, and any other copy still on its ports.
+set -u
+
+APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.app" && pwd)"
+PID_FILE="$APP_DIR/.lapis.pid"
+stopped=0
+
+cwd_of() { lsof -a -p "$1" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p'; }
+
+kill_tree() {
+  local child
+  for child in $(pgrep -P "$1" 2>/dev/null); do kill_tree "$child"; done
+  kill "$1" 2>/dev/null && stopped=1
+}
+
+if [[ -f "$PID_FILE" ]]; then
+  PID="$(cat "$PID_FILE")"
+  # Only if that PID is still ours; macOS reuses process numbers.
+  if ps -o command= -p "$PID" 2>/dev/null | grep -q "npm" && [[ "$(cwd_of "$PID")" -ef "$APP_DIR" ]]; then kill_tree "$PID"; fi
+  rm -f "$PID_FILE"
+  [[ "$stopped" -eq 1 ]] && sleep 1
+fi
+
+# Whatever is left of any copy: a listener on the API or web port running from
+# an .app folder. Climb to its npm start (or npm run demo) and never past it.
+stop_listener() {
+  local top parent
+  top="$(lsof -nP -tiTCP:"$1" -sTCP:LISTEN 2>/dev/null | head -1)"
+  [[ -n "$top" && "$(cwd_of "$top")" == */.app ]] || return 0
+  while ! ps -o command= -p "$top" | grep -Eq "^npm (start|run demo)"; do
+    parent="$(ps -o ppid= -p "$top" | tr -d ' ')"
+    [[ -n "$parent" && "$parent" -gt 1 && "$(cwd_of "$parent")" == */.app ]] || break
+    ps -o command= -p "$parent" | grep -Eq "^(npm (start|run)|sh -c|(.*/)?node )|concurrently|tsx" || break
+    top="$parent"
+  done
+  kill_tree "$top"
+}
+
+stop_listener "${PORT:-5174}"
+stop_listener "${LAPIS_WEB_PORT:-5173}"
+
+if [[ "$stopped" -eq 1 ]]; then echo "Lapis stopped."; else echo "Lapis is not running."; fi
