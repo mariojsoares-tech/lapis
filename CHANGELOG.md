@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.1 (2026-12-11)
 
 - The first-run install no longer prints npm's notice about install scripts. Real errors are still shown.
 
