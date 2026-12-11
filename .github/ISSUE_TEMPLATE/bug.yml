@@ -1,0 +1,36 @@
+name: Bug report
+description: Something does not work as described
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please do not paste real customer data, company names or anything private. Use made-up examples.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: If you can, check whether it also happens in `bin/lapis demo`.
+  - type: input
+    id: version
+    attributes:
+      label: Lapis version
+      description: The number at the top of CHANGELOG.md, or the release you downloaded.
+  - type: input
+    id: system
+    attributes:
+      label: macOS, Node and Claude Code versions
+      description: For example "macOS 15, Node 22, Claude Code 2.x". Run `node -v` and `claude --version`.
+  - type: textarea
+    id: log
+    attributes:
+      label: Log (optional)
+      description: The last lines of `.app/.lapis.log`. Remove anything private first.
+      render: text

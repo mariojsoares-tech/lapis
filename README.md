@@ -202,6 +202,10 @@ Research, council, positioning and measurement cards have **Share as page** in t
 
 Run the tests and the type check from `.app/` with `npm test` and `npx tsc --noEmit`.
 
+## Contributing
+
+Ideas, bug reports and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## License
 
 MIT · Built by Mário Soares

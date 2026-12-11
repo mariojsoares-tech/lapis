@@ -6,6 +6,8 @@
 !/LICENSE
 !/README.md
 !/CHANGELOG.md
+!/CONTRIBUTING.md
+!/.github/
 !/.app/
 !/_bin/
 !/bin/
