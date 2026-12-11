@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The first-run install no longer prints npm's notice about install scripts. Real errors are still shown.
+
 ## 0.2.0 (2026-12-11)
 
 Easier to try, start and customize, and clearer about cost.

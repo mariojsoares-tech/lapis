@@ -116,7 +116,7 @@ install_if_needed() {
   [[ -f "$STAMP" && "$(cat "$STAMP")" == "$want" ]] && return 0
   echo "Installing what Lapis needs (a minute or two)..."
   rm -f "$STAMP"
-  if ! (cd "$APP_DIR" && npm install --no-audit --no-fund --no-save); then
+  if ! (cd "$APP_DIR" && npm install --no-audit --no-fund --no-save --loglevel=error); then
     echo "The install failed. Check your internet connection and run bin/lapis again."
     exit 1
   fi
