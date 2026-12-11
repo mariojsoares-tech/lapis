@@ -116,6 +116,26 @@ All are optional. A module you do not configure disappears from the menu and Hom
 | Competitor watch | Weekly digest per domain. You run the first refresh by hand; after that it refreshes weekly while the server is running, and on demand | Only the CLI's own `WebSearch` and `WebFetch`. No connector |
 | Help center | `/feedback-reply` searches the URL you configure | Nothing beyond the URL |
 
+## Data handling
+
+What stays, what leaves, and what to check before you use real work data.
+
+| | |
+|---|---|
+| **Stored on your machine** | Everything you create: opportunities, meetings, transcripts, tasks, chat history, your context files and generated data. All of it is plain files in `~/Lapis`. |
+| **Sent to Anthropic** | The text of each chat turn and skill run, plus the context blocks Lapis adds (the contents of your `_context/` files and, for most skills, the cards in the active opportunity). It goes through your own Claude Code login and falls under that plan's terms. |
+| **Sent elsewhere** | Only what a skill asks Claude Code to fetch: web pages for `/market-research` and competitor watch, and your analytics tool when you connect one. Lapis itself makes no network calls and has no telemetry. |
+| **Not provided** | Backup, sync, sharing or multi-user access. Back up `~/Lapis` yourself. "Share as page" (experimental) publishes the chosen card to claude.ai. |
+
+**Before using Lapis with customer or company data, check with your employer:**
+
+1. Are you allowed to send this kind of data (customer feedback, call transcripts, roadmap details) to Claude under your current plan?
+2. Is your Claude plan a personal one or a work one, and which data terms apply?
+3. Do your context files (`about-me.md`, `company.md`) contain anything you should not send?
+4. Who may read the files in `~/Lapis` on your computer and in your backups?
+
+If unsure, try the [demo workspace](#try-the-demo-first) first. It uses only invented data.
+
 ## Privacy
 
 Everything stays on your machine. Opportunities, meetings, tasks, data, chat history and context are files in `~/Lapis`, outside the app folder. The only network traffic is what Claude Code itself does: your prompts and the context blocks go to Anthropic through your own login, plus any web search or connector a skill uses. 

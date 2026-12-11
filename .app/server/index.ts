@@ -148,6 +148,39 @@ const SKILL_POSTSCRIPT: Record<string, string> = {
 const ARTIFACT_START = "<<<ARTIFACT>>>";
 const ARTIFACT_END = "<<<END_ARTIFACT>>>";
 
+// The artifact block of a skill reply: the text between the first start marker
+// and the first end marker that follows it. An end marker quoted before the
+// start marker (for example from pasted content) is ignored.
+export function findArtifactBlock(rawText: string): string | null {
+  const startIdx = rawText.indexOf(ARTIFACT_START);
+  if (startIdx < 0) return null;
+  const endIdx = rawText.indexOf(ARTIFACT_END, startIdx + ARTIFACT_START.length);
+  if (endIdx < 0) return null;
+  return rawText.slice(startIdx + ARTIFACT_START.length, endIdx);
+}
+
+// File name the model asks for: lowercase letters, digits and hyphens only, so
+// it can never carry a path separator, a dot segment or an extension.
+export function safeArtifactFilename(filename: string | null): string {
+  return (
+    (filename ?? "skill-output")
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 64) || "skill-output"
+  );
+}
+
+// Absolute path of a card the model asks to replace, or null when the target
+// is empty, absolute, or leaves the opportunity folder.
+export function resolveReplaceTarget(dir: string, target: string): string | null {
+  if (!target || path.isAbsolute(target) || target.includes("\\") || target.includes("\0")) return null;
+  const targetPath = path.join(dir, target);
+  const rel = path.relative(dir, targetPath);
+  if (rel === "" || rel.startsWith("..") || path.isAbsolute(rel) || rel.includes(path.sep + "..")) return null;
+  return targetPath;
+}
+
 type Config = {
   active_opportunity: string | null;
   skill_defaults?: Record<string, unknown>;
@@ -2500,12 +2533,10 @@ ${skillingNotes}`;
       }
 
       // Look for the sentinel block.
-      const startIdx = rawText.indexOf(ARTIFACT_START);
-      const endIdx = rawText.indexOf(ARTIFACT_END);
+      const block = findArtifactBlock(rawText);
       let ackText = "";
 
-      if (startIdx >= 0 && endIdx > startIdx) {
-        const block = rawText.slice(startIdx + ARTIFACT_START.length, endIdx);
+      if (block !== null) {
         const lines = block.split("\n");
         let filename: string | null = null;
         let title: string | null = null;
@@ -2586,12 +2617,8 @@ ${skillingNotes}`;
           body = body.slice(yamlPrefix[0].length).replace(/^\s+/, "");
           body = body + (body.endsWith("\n") ? "" : "\n");
         }
-        const safeFilename = (filename ?? "skill-output")
-          .toLowerCase()
-          .replace(/[^a-z0-9-]+/g, "-")
-          .replace(/^-+|-+$/g, "")
-          .slice(0, 64) || "skill-output";
-        const safeTitle = (title ?? safeFilename.replace(/-/g, " ")).replace(/"/g, '\\"');
+        const safeFilename = safeArtifactFilename(filename);
+        const safeTitle = escapeYamlDoubleQuoted(title ?? safeFilename.replace(/-/g, " "));
         let finalName: string;
         let finalPath: string;
         let displayPath: string;
@@ -2638,7 +2665,7 @@ ${skillingNotes}`;
           `created: "${isoNow}"`,
           "source: skill",
           `skill: ${cmd}`,
-          ...(stickyProduct ? [`product: "${stickyProduct.replace(/"/g, '\\"')}"`] : []),
+          ...(stickyProduct ? [`product: "${escapeYamlDoubleQuoted(stickyProduct)}"`] : []),
           ...(iceLines.length > 0 ? ["ice:", ...iceLines] : []),
           ...(participantsList.length > 0
             ? ["participants:", ...participantsList.map((p) => `  - ${p}`)]
@@ -2653,14 +2680,8 @@ ${skillingNotes}`;
           if (!target) {
             ackText = `Skill emitted \`mode: replace\` without a \`target:\` filename — refusing to write.`;
           } else {
-            const targetPath = path.join(dir, target);
-            const relFromDir = path.relative(dir, targetPath);
-            const escapesDir =
-              relFromDir.startsWith("..") ||
-              path.isAbsolute(relFromDir) ||
-              relFromDir === "" ||
-              relFromDir.includes(path.sep + "..");
-            if (escapesDir) {
+            const targetPath = resolveReplaceTarget(dir, target);
+            if (targetPath === null) {
               ackText = `Replace target \`${target}\` resolves outside the opportunity folder — refusing to write.`;
             } else {
             let existing: string | null = null;
@@ -3470,6 +3491,15 @@ async function createOpportunity(input: {
 }
 
 export const fastify = Fastify({ logger: { level: "info" } });
+
+// Every route the server registers, recorded as it is added. The security
+// tests walk this list, so a new route cannot skip the Host/Origin lock.
+export const registeredRoutes: { method: string; url: string }[] = [];
+fastify.addHook("onRoute", (route) => {
+  for (const method of Array.isArray(route.method) ? route.method : [route.method]) {
+    if (method !== "HEAD") registeredRoutes.push({ method, url: route.url });
+  }
+});
 
 // Local-only lock. The browser reaches the API through the Vite proxy (same
 // origin), so no CORS is registered: other sites cannot read responses.
@@ -7065,6 +7095,11 @@ fastify.post<{
   },
 );
 
+const OPENABLE_EXTENSIONS = new Set([
+  ".md", ".txt", ".json", ".yml", ".yaml", ".csv", ".html", ".pdf",
+  ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg",
+]);
+
 fastify.post<{ Body: { path: string } }>("/api/files/open", async (req, reply) => {
   const rel = req.body?.path;
   if (typeof rel !== "string" || rel.length === 0) {
@@ -7080,7 +7115,20 @@ fastify.post<{ Body: { path: string } }>("/api/files/open", async (req, reply) =
     reply.code(404);
     return { error: "not found" };
   }
-  spawn("open", [abs], { detached: true, stdio: "ignore" }).unref();
+  // A link inside the workspace must not lead out of it.
+  const real = await fs.realpath(abs);
+  const realRoot = await fs.realpath(WORKSPACE);
+  if (real !== realRoot && !real.startsWith(realRoot + path.sep)) {
+    reply.code(400);
+    return { error: "path is outside the workspace" };
+  }
+  // Open folders and plain documents only. `open` would run an app or script.
+  const isDir = (await fs.stat(real)).isDirectory();
+  if (!isDir && !OPENABLE_EXTENSIONS.has(path.extname(real).toLowerCase())) {
+    reply.code(400);
+    return { error: "this file type cannot be opened from Lapis" };
+  }
+  spawn("open", [real], { detached: true, stdio: "ignore" }).unref();
   return { ok: true };
 });
 
