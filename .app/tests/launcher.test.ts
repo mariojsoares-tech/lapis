@@ -144,3 +144,88 @@ test("update changes nothing when histories diverged or the remote is unreachabl
   assert.match(r.out, /Nothing was changed/);
   assert.equal(t.git(t.app, "rev-parse", "HEAD"), head);
 });
+
+test("demo installs what it needs and refuses an unknown argument", () => {
+  const t = setup();
+  const r = t.run("lapis", "demo");
+  assert.equal(r.code, 0, r.out);
+  assert.equal(t.installs(), 1);
+  const bad = t.run("lapis", "nonsense");
+  assert.equal(bad.code, 1);
+  assert.match(bad.out, /demo/);
+});
+
+test("customize copies a built-in skill into the workspace and never overwrites it", () => {
+  const t = setup();
+  const skill = path.join(t.app, "_skills", "measure");
+  fs.mkdirSync(skill, { recursive: true });
+  fs.writeFileSync(path.join(skill, "SKILL.md"), "built in\n");
+  const mine = path.join(path.dirname(t.app), "Lapis", "_skills", "measure", "SKILL.md");
+  const first = t.run("lapis", "customize", "measure");
+  assert.equal(first.code, 0, first.out);
+  assert.equal(fs.readFileSync(mine, "utf8"), "built in\n");
+  fs.writeFileSync(mine, "my edit\n");
+  const second = t.run("lapis", "customize", "measure");
+  assert.equal(second.code, 0);
+  assert.match(second.out, /already have/);
+  assert.equal(fs.readFileSync(mine, "utf8"), "my edit\n");
+});
+
+test("customize rejects unknown skills and path tricks", () => {
+  const t = setup();
+  fs.mkdirSync(path.join(t.app, "_skills", "measure"), { recursive: true });
+  fs.writeFileSync(path.join(t.app, "_skills", "measure", "SKILL.md"), "x\n");
+  for (const name of ["nope", "../measure", "", "a/b"]) {
+    const r = t.run("lapis", "customize", name);
+    assert.equal(r.code, 1, name);
+    assert.match(r.out, /Usage: bin\/lapis customize/);
+  }
+});
+
+function envFor(t: { app: string }) {
+  const base = path.dirname(t.app);
+  return { PATH: `${path.join(base, "stubs")}:/usr/bin:/bin`, HOME: base, LAPIS_CHECK_ONLY: "1", PORT: "59871", LAPIS_WEB_PORT: "59874" };
+}
+const runAt = (file: string, args: string[], env: NodeJS.ProcessEnv, cwd = os.tmpdir()) => {
+  const r = spawnSync("/bin/bash", [file, ...args], { encoding: "utf8", env, cwd });
+  return { code: r.status, out: r.stdout + r.stderr };
+};
+
+test("install-command links `lapis` into ~/.local/bin and the link starts the right copy from anywhere", () => {
+  const t = setup();
+  const env = envFor(t);
+  const r = t.run("lapis", "install-command");
+  assert.equal(r.code, 0, r.out);
+  const link = path.join(path.dirname(t.app), ".local", "bin", "lapis");
+  assert.equal(fs.readlinkSync(link), path.join(fs.realpathSync(t.app), "bin", "lapis"));
+  assert.match(r.out, /lapis stop/);
+  assert.match(r.out, /\.zshrc/); // ~/.local/bin is not on this test PATH
+  // Through the link, from an unrelated folder, and through a second link to the link.
+  const second = path.join(path.dirname(t.app), "second-link");
+  fs.symlinkSync(link, second);
+  for (const file of [link, second]) {
+    const go = runAt(file, ["demo"], env);
+    assert.equal(go.code, 0, go.out);
+  }
+  assert.equal(t.installs(), 1);
+});
+
+test("install-command can be repeated, and never replaces something that is not this copy", () => {
+  const t = setup();
+  assert.equal(t.run("lapis", "install-command").code, 0);
+  assert.equal(t.run("lapis", "install-command").code, 0);
+  const link = path.join(path.dirname(t.app), ".local", "bin", "lapis");
+  fs.rmSync(link);
+  fs.writeFileSync(link, "someone else's file\n");
+  const r = t.run("lapis", "install-command");
+  assert.equal(r.code, 1);
+  assert.match(r.out, /nothing was changed/);
+  assert.equal(fs.readFileSync(link, "utf8"), "someone else's file\n");
+});
+
+test("stop works without node or claude and says so when nothing runs", () => {
+  const t = setup({ node: null, claude: false });
+  const r = t.run("lapis", "stop");
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /not running/);
+});

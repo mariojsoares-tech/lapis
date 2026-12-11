@@ -176,3 +176,20 @@ export const PHASE_NEXT_STEP: { phase: string; command: string }[] = [
 export function commandByName(name: string): SlashCommand | undefined {
   return SLASH_COMMANDS.find((c) => c.name === name);
 }
+
+/** Commands that take much longer and use far more of your Claude plan than a normal chat turn. */
+export const HEAVY_COMMANDS = ["llm-council", "business-case"] as const;
+
+/** The heavy command a chat message starts with, or null. */
+export function heavyCommandOf(message: string): (typeof HEAVY_COMMANDS)[number] | null {
+  const m = /^\/([a-z0-9-]+)(\s|$)/.exec(message.trim());
+  return (HEAVY_COMMANDS as readonly string[]).includes(m?.[1] ?? "") ? (m![1] as (typeof HEAVY_COMMANDS)[number]) : null;
+}
+
+export function heavyCommandWarning(cmd: (typeof HEAVY_COMMANDS)[number]): string {
+  const what =
+    cmd === "llm-council"
+      ? "starts five advisors and a chairman, so it runs several Claude sessions in one go"
+      : "reads everything in this opportunity and writes a long document";
+  return `/${cmd} ${what}. It takes a few minutes and uses much more of your Claude plan than a normal message. Run it?`;
+}

@@ -1707,13 +1707,19 @@ function todayDatePart(d: Date = new Date()): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-async function loadSkillBody(name: string): Promise<string | null> {
-  const p = path.join(SKILLS_DIR, name, "SKILL.md");
-  try {
-    return await fs.readFile(p, "utf8");
-  } catch {
-    return null;
+// A skill of the same name in the workspace (`~/Lapis/_skills/<name>/SKILL.md`)
+// wins over the one that ships with the app, so personal edits live outside the
+// app folder and survive every update. Only registered skill names reach here.
+export async function loadSkillBody(name: string): Promise<string | null> {
+  if (!/^[a-z0-9-]+$/.test(name)) return null;
+  for (const root of [path.join(WORKSPACE, "_skills"), SKILLS_DIR]) {
+    try {
+      return await fs.readFile(path.join(root, name, "SKILL.md"), "utf8");
+    } catch {
+      // fall through to the built-in copy
+    }
   }
+  return null;
 }
 
 async function buildBrainstormPreamble(scope: Parameters<typeof chatStatePath>[0]): Promise<string> {

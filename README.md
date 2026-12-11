@@ -9,6 +9,8 @@ A local workspace for product managers: one folder per product opportunity, from
 | ![An opportunity](docs/screenshots/opportunity.png) | ![Onboarding](docs/screenshots/onboarding.png) |
 | ![Present mode](docs/screenshots/present.png) | |
 
+**Who it is for:** product managers who use a Mac and already have, or are willing to set up, Claude Code and a Claude plan. Lapis is built and tested on macOS only: the launcher uses Terminal and macOS tools, and Windows and Linux are not supported yet.
+
 ## Install (Mac)
 
 You need Terminal, about ten minutes and a Claude plan.
@@ -42,25 +44,43 @@ The first run installs what Lapis needs, then opens your browser. Lapis walks yo
 **Stop it** with:
 
 ```bash
-bin/lapis-stop
+bin/lapis stop
 ```
+
+**4. Optional: start it from any Terminal window.** Run this once:
+
+```bash
+bin/lapis install-command
+```
+
+After that you can open Terminal anywhere and type `lapis` to start Lapis, `lapis stop` to stop it, `lapis demo` to try the demo and `lapis update` to update. It adds one link, `~/.local/bin/lapis`. If Terminal does not find it yet, the command prints the one line to run. If you move the app folder, run `bin/lapis install-command` again from the new place. To remove the command, delete that link.
 
 **Your work is saved in `~/Lapis`** (a folder called Lapis in your home folder), not inside the app folder. Back that folder up. `bin/lapis` prints the exact path when it starts. (If the app itself sits in `~/Lapis`, your work goes to `~/Lapis Workspace`.)
 
 ### Update
 
-- **Git copy:** run `bin/lapis update`, then `bin/lapis`. If you edited files that came with Lapis (a skill or a template), it stops and changes nothing.
-- **ZIP copy:** run `bin/lapis-stop`, download the ZIP again, unzip it and run `bin/lapis` in the new folder. Your work stays in `~/Lapis`. Edits you made to built-in skills or templates do not carry over.
+- **Git copy:** run `bin/lapis update`, then `bin/lapis` (or `lapis update`, then `lapis`). If you edited files that came with Lapis (a skill or a template), it stops and changes nothing.
+- **ZIP copy:** run `bin/lapis stop`, download the ZIP again, unzip it and run `bin/lapis` in the new folder. Your work stays in `~/Lapis`.
+
+### Changing a skill without losing the change
+
+Do not edit the skill files inside the app folder: an update would stop (git copy) or replace them (ZIP). Make your own copy in your workspace instead:
+
+```bash
+bin/lapis customize opportunity-writer
+```
+
+This copies the built-in skill to `~/Lapis/_skills/opportunity-writer/SKILL.md`. Edit that file. Lapis uses your copy instead of the built-in one, and updates never touch it. To go back to the built-in version, delete that folder. Run `bin/lapis customize` with no name to see which skills you can copy.
 
 ### Try the demo first
 
-Run `bin/lapis` once, then `bin/lapis-stop`, then:
+You do not need to set anything up to look around. Run:
 
 ```bash
-cd .app && npm run demo
+bin/lapis demo
 ```
 
-This copies a fictional workspace ("Tandem", a shift-scheduling SaaS) into `.demo-run/` with its dates moved to today, and starts Lapis on it at http://localhost:5173. Three opportunities, meetings, tasks, a competitor watch and an analytics snapshot, all invented. Refresh buttons and automatic summaries are off; chat and skills still call Claude. The copy is wiped on every run and never touches `~/Lapis`. Press Ctrl+C to stop.
+The first time, it installs what it needs and then opens http://localhost:5173 with a fictional workspace ("Tandem", a shift-scheduling SaaS): three opportunities, meetings, tasks, a competitor watch and an analytics snapshot, all invented. Refresh buttons and automatic summaries are off; chat and skills still call Claude. The workspace is a fresh copy inside the app folder (`.demo-run/`), wiped on every run, and never touches `~/Lapis`. Press Ctrl+C in that window to stop it. (`cd .app && npm run demo` does the same without opening the browser.)
 
 ## How Lapis uses Claude
 
@@ -150,7 +170,16 @@ The local API is locked to this machine and to the Lapis UI:
 
 ## Cost notes
 
-Lapis runs on your own Claude plan, so every chat turn and skill run counts against your usage. The composer shows your session and weekly usage as the CLI reports it. Models are fixed per command: Opus for core thinking (overridable with `ANTHROPIC_MODEL` or `models.default` in `lapis.yml`), Sonnet for meetings, tasks, design tasks and feedback replies, Haiku for background summaries. **`/llm-council` and `/business-case` are the heavy ones:** slower, and `/llm-council` also starts five sub-advisors. They use your default model. To run them on Fable (slower still, needs usage credits), add this to `lapis.yml`:
+Lapis runs on your own Claude plan, so every chat turn and skill run counts against your usage. The composer shows your session and weekly usage as the CLI reports it. I have not measured exact usage per skill yet, so the table groups skills by what they do, not by a number. Usage grows with the size of your opportunity folder, because skills read it.
+
+| Group | Commands | What to expect |
+|---|---|---|
+| Light | Chat turns, and background summaries | One Claude call per message. Summaries use Haiku, the smallest model. `/log`, `/forward`, `/park` and `/decision` run no Claude call at all: they write a line to the thinking log. |
+| Medium | `/meeting`, `/design-task-writer`, `/feedback-reply` | One run on Sonnet that writes one document. |
+| Larger | `/opportunity-writer`, `/opportunity-revise`, `/roadmap-item-writer`, `/positioning-ideas`, `/measure`, `/market-research` | One run on Opus (your default model) that reads the folder and writes a document. `/market-research` also searches the web and takes the longest of these. |
+| Heavy | `/llm-council`, `/business-case` | The slowest. `/llm-council` starts five advisors and a chairman. `/business-case` reads everything in the folder. Lapis asks you to confirm before it runs either. |
+
+Models are fixed per command: Opus for core thinking (overridable with `ANTHROPIC_MODEL` or `models.default` in `lapis.yml`), Sonnet for meetings, design tasks and feedback replies, Haiku for background summaries. The heavy commands use your default model. To run them on Fable (slower still, needs usage credits), add this to `lapis.yml`:
 
 ```yaml
 models:

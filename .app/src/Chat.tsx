@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { marked } from "marked";
 import { Link } from "react-router-dom";
-import { SLASH_COMMANDS, commandsMentioned, runsWithoutInput, type SlashCommand } from "./commands";
+import { SLASH_COMMANDS, commandsMentioned, heavyCommandOf, heavyCommandWarning, runsWithoutInput, type SlashCommand } from "./commands";
 
 type ChatTurn = {
   role: "user" | "assistant";
@@ -519,6 +519,8 @@ export function Chat({
       const message = rawMessage.trim();
       const start = opts?.start === true;
       if ((!message && !start) || streaming || disabled) return;
+      const heavy = start ? null : heavyCommandOf(message);
+      if (heavy && !window.confirm(heavyCommandWarning(heavy))) return;
 
       setDraft("");
       setError(null);

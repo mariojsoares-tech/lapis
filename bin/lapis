@@ -1,11 +1,22 @@
 #!/usr/bin/env bash
 # Start Lapis in the background and open the browser to localhost:5173.
 #   bin/lapis          check requirements, install if needed, start
+#   bin/lapis demo     try Lapis on an invented workspace (nothing of yours is touched)
+#   bin/lapis stop     stop Lapis
+#   bin/lapis install-command   make `lapis` work from any Terminal window
+#   bin/lapis customize <skill>   copy a built-in skill into your workspace to edit it
 #   bin/lapis update   get the latest version (git copies)
 # Safe to run multiple times: if this copy is already up, it just opens the browser.
 set -u
 
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && /bin/pwd -P)"
+# Follow links, so the `lapis` command (a link in ~/.local/bin) finds the app folder.
+SOURCE="${BASH_SOURCE[0]}"
+while [[ -L "$SOURCE" ]]; do
+  LINK_DIR="$(cd "$(dirname "$SOURCE")" && pwd)"
+  SOURCE="$(readlink "$SOURCE")"
+  [[ "$SOURCE" != /* ]] && SOURCE="$LINK_DIR/$SOURCE"
+done
+ROOT_DIR="$(cd "$(dirname "$SOURCE")/.." && /bin/pwd -P)"
 APP_DIR="$ROOT_DIR/.app"
 PID_FILE="$APP_DIR/.lapis.pid"
 LOG_FILE="$APP_DIR/.lapis.log"
@@ -45,8 +56,39 @@ update() {
 if [[ "${1:-}" == "update" ]]; then
   # One block, so bash has read it all before the files change under it.
   { update; exit 0; }
+elif [[ "${1:-}" == "stop" ]]; then
+  exec "$ROOT_DIR/bin/lapis-stop"
+elif [[ "${1:-}" == "install-command" ]]; then
+  BIN_HOME="$HOME/.local/bin"
+  TARGET="$BIN_HOME/lapis"
+  if [[ -e "$TARGET" || -L "$TARGET" ]] && [[ "$(readlink "$TARGET" 2>/dev/null)" != "$ROOT_DIR/bin/lapis" ]]; then
+    echo "$TARGET already exists and is not this copy of Lapis, so nothing was changed."
+    echo "Remove it (rm \"$TARGET\") and run bin/lapis install-command again."
+    exit 1
+  fi
+  mkdir -p "$BIN_HOME" && ln -sfn "$ROOT_DIR/bin/lapis" "$TARGET" || exit 1
+  echo "Done. In a new Terminal window you can type:"
+  echo "  lapis          start Lapis"
+  echo "  lapis stop     stop it"
+  echo "  lapis demo     try the demo"
+  echo "  lapis update   get the latest version"
+  case ":$PATH:" in
+    *":$BIN_HOME:"*) ;;
+    *)
+      echo
+      echo "One more step: Terminal does not look in $BIN_HOME yet. Run this once, then open a new Terminal window:"
+      echo "  echo 'export PATH=\"\$HOME/.local/bin:\$PATH\"' >> ~/.zshrc"
+      ;;
+  esac
+  echo "If you move or delete this app folder, run bin/lapis install-command again from the new place."
+  exit 0
+elif [[ "${1:-}" == "demo" || "${1:-}" == "--demo" ]]; then
+  MODE=demo
+elif [[ "${1:-}" == "customize" ]]; then
+  MODE=customize
+  SKILL="${2:-}"
 elif [[ -n "${1:-}" ]]; then
-  echo "Usage: bin/lapis [update]"
+  echo "Usage: lapis [demo|stop|update|customize <skill>|install-command]"
   exit 1
 fi
 
@@ -81,6 +123,27 @@ install_if_needed() {
   echo "$want" > "$STAMP"
 }
 
+if [[ "${MODE:-}" == "demo" ]]; then
+  install_if_needed
+  [[ -n "${LAPIS_CHECK_ONLY:-}" ]] && exit 0
+  if [[ -n "$(curl -s --max-time 1 "$HEALTH_URL" 2>/dev/null)" ]] \
+     || lsof -nP -iTCP:"$WEB_PORT" -sTCP:LISTEN >/dev/null 2>&1; then
+    echo "Lapis or another app is already running on port $WEB_PORT or ${PORT:-5174}."
+    echo "  Run bin/lapis-stop (or close the other app), then run bin/lapis demo again."
+    exit 1
+  fi
+  echo "Starting the demo on an invented workspace (\"Tandem\"). Your own work in ~/Lapis is not touched."
+  echo "Press Ctrl+C in this window to stop it."
+  # Open the browser once the server answers; the demo itself runs in front.
+  (
+    for _ in $(seq 1 120); do
+      if [[ -n "$(curl -s --max-time 1 "$HEALTH_URL" 2>/dev/null)" ]]; then open "$WEB_URL"; exit 0; fi
+      sleep 0.5
+    done
+  ) &
+  cd "$APP_DIR" && exec npm run demo
+fi
+
 # The workspace this run would serve, resolved the way the server does
 # (.app/server/paths.ts).
 EXPECTED_ROOT="$(node -e '
@@ -98,6 +161,25 @@ EXPECTED_ROOT="$(node -e '
 [[ -n "${LAPIS_WORKSPACE:-}" ]] && export LAPIS_WORKSPACE="$EXPECTED_ROOT"
 
 echo "Your work is saved in: $EXPECTED_ROOT"
+
+if [[ "${MODE:-}" == "customize" ]]; then
+  if [[ ! "$SKILL" =~ ^[a-z0-9-]+$ || ! -f "$ROOT_DIR/_skills/$SKILL/SKILL.md" ]]; then
+    echo "Usage: bin/lapis customize <skill>   for example: bin/lapis customize opportunity-writer"
+    echo "Skills you can customize:"
+    ls "$ROOT_DIR/_skills" | grep -v '\.md$' | sed 's/^/  /'
+    exit 1
+  fi
+  mine="$EXPECTED_ROOT/_skills/$SKILL"
+  if [[ -e "$mine/SKILL.md" ]]; then
+    echo "You already have your own copy: $mine/SKILL.md"
+    exit 0
+  fi
+  mkdir -p "$mine" && cp "$ROOT_DIR/_skills/$SKILL/SKILL.md" "$mine/SKILL.md"
+  echo "Copied to: $mine/SKILL.md"
+  echo "Edit that file. Lapis uses it instead of the built-in one, and updates never replace it."
+  echo "To go back to the built-in version, delete that folder."
+  exit 0
+fi
 
 if [[ -n "${LAPIS_CHECK_ONLY:-}" ]]; then
   install_if_needed
