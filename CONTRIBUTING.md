@@ -14,7 +14,7 @@ Lapis is maintained by the repository owner. Replies and reviews are best effort
 
 ## Run it and the tests
 
-You need Node 20 or newer and, to use the chat and skills, Claude Code signed in.
+You need Node 20.19 or newer and, to use the chat and skills, Claude Code signed in.
 
 ```bash
 git clone https://github.com/mariojsoares-tech/lapis.git

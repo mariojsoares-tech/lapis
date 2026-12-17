@@ -5,11 +5,12 @@ export type ClaudeStatus = {
   version: string | null;
   authenticated: boolean | null;
   error: string | null;
+  warning: string | null;
   checked_at: string;
 };
 
 export function claudeNeedsAttention(s: ClaudeStatus | null): boolean {
-  return !!s && (s.installed === false || s.authenticated === false);
+  return !!s && (s.installed === false || s.authenticated === false || !!s.warning);
 }
 
 export function ClaudeStatusPanel({
@@ -31,9 +32,10 @@ export function ClaudeStatusPanel({
           Claude Code is installed but signed out. In a terminal run <code>claude</code>, then /login, then click
           Check again.
         </p>
-      ) : (
+      ) : status.warning ? null : (
         <p>Claude Code is ready{status.version ? ` · ${status.version}` : ""}.</p>
       )}
+      {status.warning ? <p>{status.warning}</p> : null}
       {status.error && !status.installed ? <p className="claude-status-detail">{status.error}</p> : null}
       <button type="button" className="claude-status-recheck" onClick={onRecheck}>
         Check again

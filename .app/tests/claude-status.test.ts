@@ -67,3 +67,25 @@ test("GET /api/claude-status survives a missing claude binary", async () => {
   assert.match(body.error, /not found/i);
   await fastify.close();
 });
+
+const versionOnly = (stdout: string): Runner => async () => ({ code: 0, stdout, stderr: "" });
+
+test("a supported Claude Code version carries no warning", async () => {
+  for (const v of ["2.1.0 (Claude Code)", "2.1.346 (Claude Code)", "2.9.0"]) {
+    const s = await checkClaudeStatus(versionOnly(v), { auth: false });
+    assert.equal(s.warning, null, v);
+  }
+});
+
+test("a version outside the range is named in plain language", async () => {
+  for (const v of ["1.0.119 (Claude Code)", "2.0.9", "3.0.0 (Claude Code)"]) {
+    const s = await checkClaudeStatus(versionOnly(v), { auth: false });
+    assert.match(s.warning ?? "", /tested with 2\.1 up to, not including, 3\.0/, v);
+    assert.ok(s.warning?.includes(v.split(" ")[0]), v);
+  }
+});
+
+test("an unreadable version string does not raise a warning", async () => {
+  const s = await checkClaudeStatus(versionOnly("dev build"), { auth: false });
+  assert.equal(s.warning, null);
+});

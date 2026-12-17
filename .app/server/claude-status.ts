@@ -5,8 +5,33 @@ export type ClaudeStatus = {
   version: string | null;
   authenticated: boolean | null;
   error: string | null;
+  /** Set when the installed version is outside SUPPORTED_CLAUDE. */
+  warning: string | null;
   checked_at: string;
 };
+
+// The Claude Code versions Lapis is expected to work with: from `min`, up to
+// but not including `below`. CI checks the latest release on every push.
+export const SUPPORTED_CLAUDE = { min: "2.1.0", below: "3.0.0" };
+
+const parts = (v: string) => v.split(".").map(Number);
+
+function isOlder(a: string, b: string): boolean {
+  const [x, y] = [parts(a), parts(b)];
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] < y[i];
+  return false;
+}
+
+export function versionWarning(version: string | null): string | null {
+  const found = /\d+\.\d+\.\d+/.exec(version ?? "")?.[0];
+  const { min, below } = SUPPORTED_CLAUDE;
+  if (!found || (!isOlder(found, min) && isOlder(found, below))) return null;
+  const short = (v: string) => v.replace(/\.0$/, "");
+  return (
+    `This Mac has Claude Code ${found}. Lapis is tested with ${short(min)} up to, not including, ${short(below)}, ` +
+    "so chat or skills may not work."
+  );
+}
 
 export type Runner = (
   args: string[],
@@ -65,6 +90,7 @@ export async function checkClaudeStatus(run: Runner, opts: { auth?: boolean } = 
       installed: false,
       version: null,
       authenticated: null,
+      warning: null,
       error: notFound
         ? "Claude Code not found on PATH"
         : `Could not run Claude Code: ${ver.spawnError.message}`,
@@ -76,28 +102,31 @@ export async function checkClaudeStatus(run: Runner, opts: { auth?: boolean } = 
       installed: false,
       version: null,
       authenticated: null,
+      warning: null,
       error: `Claude Code did not run correctly: ${(ver.stderr || ver.stdout).trim().slice(0, 200)}`,
       checked_at,
     };
   }
   const version = ver.stdout.trim().split("\n")[0] || null;
-  if (!wantAuth) return { installed: true, version, authenticated: null, error: null, checked_at };
+  const warning = versionWarning(version);
+  if (!wantAuth) return { installed: true, version, warning, authenticated: null, error: null, checked_at };
 
   const auth = await run(["-p"], "reply with the single word OK");
   const text = `${auth.stdout}\n${auth.stderr}`;
   if (auth.spawnError) {
-    return { installed: true, version, authenticated: null, error: auth.spawnError.message, checked_at };
+    return { installed: true, version, warning, authenticated: null, error: auth.spawnError.message, checked_at };
   }
   if (isAuthFailure(text)) {
-    return { installed: true, version, authenticated: false, error: "Claude Code is signed out", checked_at };
+    return { installed: true, version, warning, authenticated: false, error: "Claude Code is signed out", checked_at };
   }
   if (auth.code === 0) {
-    return { installed: true, version, authenticated: true, error: null, checked_at };
+    return { installed: true, version, warning, authenticated: true, error: null, checked_at };
   }
   // Non-auth failure (network, timeout, rate limit): unknown, not "signed out".
   return {
     installed: true,
     version,
+    warning,
     authenticated: null,
     error: `Auth check failed: ${text.trim().slice(0, 200)}`,
     checked_at,

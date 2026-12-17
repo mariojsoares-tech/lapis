@@ -93,15 +93,15 @@ elif [[ -n "${1:-}" ]]; then
 fi
 
 missing=0
-node_major=""
+node_major="" node_minor=""
 if command -v node >/dev/null 2>&1; then
-  node_major="$(node -v | sed 's/^v//; s/\..*//')"
+  IFS=. read -r node_major node_minor _ <<<"$(node -v | sed 's/^v//')"
 fi
 if [[ -z "$node_major" ]] || ! command -v npm >/dev/null 2>&1; then
-  echo "Lapis needs Node 20 or newer. Download the macOS installer from https://nodejs.org, run it, then open a new Terminal window."
+  echo "Lapis needs Node 20.19 or newer. Download the macOS installer from https://nodejs.org, run it, then open a new Terminal window."
   missing=1
-elif [[ "$node_major" -lt 20 ]]; then
-  echo "Lapis needs Node 20 or newer, and this Mac has $(node -v). Install the current version from https://nodejs.org."
+elif [[ "$node_major" -lt 20 ]] || { [[ "$node_major" -eq 20 ]] && [[ "$node_minor" -lt 19 ]]; }; then
+  echo "Lapis needs Node 20.19 or newer, and this Mac has $(node -v). Install the current version from https://nodejs.org."
   missing=1
 fi
 if ! command -v claude >/dev/null 2>&1; then

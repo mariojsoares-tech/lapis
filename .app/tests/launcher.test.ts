@@ -21,7 +21,7 @@ function setup(opts: { node?: string | null; claude?: boolean; npmFails?: boolea
   fs.writeFileSync(path.join(app, ".app", "package-lock.json"), "{}");
   const stub = (name: string, body: string) =>
     fs.writeFileSync(path.join(stubs, name), `#!/bin/bash\n${body}\n`, { mode: 0o755 });
-  const version = opts.node === undefined ? "v20.11.0" : opts.node;
+  const version = opts.node === undefined ? "v20.19.0" : opts.node;
   if (version) stub("node", `[[ "$1" == "-v" ]] && echo ${version} || exec "${process.execPath}" "$@"`);
   if (opts.claude !== false) stub("claude", "exit 0");
   const npmLog = path.join(base, "npm.log");
@@ -49,6 +49,12 @@ test("old node is refused", () => {
   const r = setup({ node: "v18.0.0" }).run();
   assert.equal(r.code, 1);
   assert.match(r.out, /Node 20/);
+});
+
+test("a Node 20 too old for the build tools is refused", () => {
+  const r = setup({ node: "v20.18.3" }).run();
+  assert.equal(r.code, 1);
+  assert.match(r.out, /20\.19 or newer/);
 });
 
 test("missing claude says to install and log in", () => {

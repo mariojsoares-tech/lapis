@@ -1,5 +1,7 @@
 # Lapis
 
+[![Tests](https://github.com/mariojsoares-tech/lapis/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/mariojsoares-tech/lapis/actions/workflows/tests.yml)
+
 A local workspace for product managers: one folder per product opportunity, from raw feedback to a measured launch, with Claude Code as the thinking partner. Everything is plain Markdown, YAML and JSONL on your disk, and the web app is only a viewer and editor over those files.
 
 ![Home](docs/screenshots/home.png)
@@ -18,8 +20,8 @@ You need Terminal, about ten minutes and a Claude plan.
 
 **1. Install two things, once.**
 
-- **Node 20 or newer:** download the macOS installer from [nodejs.org](https://nodejs.org) and run it.
-- **Claude Code:** follow the [official setup page](https://code.claude.com/docs/en/setup). Then open Terminal, type `claude`, and complete `/login`.
+- **Node 20.19 or newer:** download the macOS installer from [nodejs.org](https://nodejs.org) and run it.
+- **Claude Code:** follow the [official setup page](https://code.claude.com/docs/en/setup). Then open Terminal, type `claude`, and complete `/login`. Lapis is tested with versions 2.1 up to, not including, 3.0, and shows a notice outside that range.
 
 **2. Get Lapis.** Either of these:
 
@@ -236,7 +238,7 @@ Models are fixed per command: Opus for core thinking (overridable with `ANTHROPI
 
 ```yaml
 models:
-  heavy: claude-fable-5-1
+  heavy: <model-id>   # an ID your plan can use, for example a Fable model
 ```
 
 ## Experimental: Share as page

@@ -1,0 +1,42 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    # Lapis is a macOS product, so it is tested there.
+    runs-on: macos-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: .app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: .app/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm test
+      - run: npm run build
+      - run: npm audit
+      - name: Latest Claude Code is inside the supported range
+        run: |
+          npm install -g @anthropic-ai/claude-code@latest
+          npx tsx scripts/check-claude-version.ts
+      - name: Handshake test against a running server
+        env:
+          LAPIS_WORKSPACE: ${{ runner.temp }}/workspace
+        run: |
+          mkdir -p "$LAPIS_WORKSPACE"
+          npx tsx server/index.ts > "$RUNNER_TEMP/server.log" 2>&1 &
+          for i in $(seq 30); do curl -sf http://127.0.0.1:5174/api/health >/dev/null && break; sleep 1; done
+          npm run test:handshake || { cat "$RUNNER_TEMP/server.log"; exit 1; }

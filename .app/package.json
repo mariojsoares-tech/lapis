@@ -1,13 +1,13 @@
 {
   "name": "lapis",
   "private": true,
-  "version": "2.0.0",
+  "version": "2.0.1",
   "type": "module",
   "main": "electron/main.mjs",
   "productName": "Lapis",
   "description": "Lapis",
   "engines": {
-    "node": ">=20"
+    "node": ">=20.19"
   },
   "scripts": {
     "start": "concurrently -k -n server,web -c blue,green \"npm run server\" \"npm run web\"",
@@ -21,23 +21,23 @@
     "app:install": "node scripts/build-mac-app.mjs --install"
   },
   "dependencies": {
-    "chokidar": "^3.6.0",
-    "fastify": "^4.27.0",
+    "chokidar": "^6.0.1",
+    "fastify": "^5.12.10",
     "js-yaml": "^4.1.0",
     "marked": "^18.0.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^6.30.3"
+    "react-router-dom": "^7.18.8"
   },
   "devDependencies": {
     "@types/js-yaml": "^4.0.9",
     "@types/node": "^20.12.7",
     "@types/react": "^18.3.3",
     "@types/react-dom": "^18.3.0",
-    "@vitejs/plugin-react": "^4.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
     "concurrently": "^8.2.2",
     "tsx": "^4.11.0",
     "typescript": "^5.4.5",
-    "vite": "^5.2.11"
+    "vite": "^8.4.4"
   }
 }

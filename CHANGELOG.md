@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.1 (2026-12-17)
+
+- A skill reply that is cut off or incomplete now says what happened. Nothing is saved, and the text stays in the chat.
+- Lapis shows a notice when your Claude Code version is older than 2.1 or is 3.0 or newer.
+- Node 20.19 or newer is now needed (was Node 20).
+- Updated the underlying packages, which closes their known security warnings.
+- Tests now run on GitHub for every push and pull request.
+
 ## 2.0.0 (2026-12-17)
 
 Lapis 2: a new look, a Feedback page, and a Context page you change by talking to Claude.

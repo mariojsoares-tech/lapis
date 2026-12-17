@@ -9,7 +9,7 @@ import {
   visibleOnboardingText,
   type LapisConfig,
 } from "./context.js";
-import { getClaudeStatus, spawnRunner } from "./claude-status.js";
+import { checkClaudeStatus, getClaudeStatus, spawnRunner } from "./claude-status.js";
 import { pathToFileURL } from "node:url";
 import Fastify from "fastify";
 import fs from "node:fs/promises";
@@ -322,6 +322,22 @@ export function findArtifactBlock(rawText: string): string | null {
   const endIdx = rawText.indexOf(ARTIFACT_END, startIdx + ARTIFACT_START.length);
   if (endIdx < 0) return null;
   return rawText.slice(startIdx + ARTIFACT_START.length, endIdx);
+}
+
+// Why a reply with no usable artifact block could not be saved, or null when
+// it carries no marker at all (a plain answer, such as a refusal).
+export function brokenBlockReason(rawText: string): string | null {
+  if (rawText.includes(ARTIFACT_START)) return "The reply was cut off, so nothing was saved. Run it again.";
+  if (rawText.includes(ARTIFACT_END)) {
+    return "The reply's start marker is missing, so nothing was saved. Run it again.";
+  }
+  return null;
+}
+
+// The chat message for a reply that was not saved. The reply itself goes below,
+// so a long run is never lost.
+function notSaved(reason: string, rawText: string): string {
+  return `${reason}\n\nThe reply as it arrived:\n\n${rawText.trim()}`;
 }
 
 // File name the model asks for: lowercase letters, digits and hyphens only, so
@@ -2950,6 +2966,11 @@ ${skillingNotes}`;
             written.map((t, i) => `${i + 1}. ${t}`).join("\n") +
             "\n\nReview each card, then use **Copy story** on the card to paste it into a new ticket. " +
             "Tell me if a story needs changing, or close the discussion when you are done.";
+          // The last card has no end marker: kept, but it may be incomplete.
+          const tail = rawText.slice(rawText.lastIndexOf(ARTIFACT_START));
+          if (!/<<<\s*END[A-Z_]*ARTIFACT\s*>>>/i.test(tail)) {
+            ackText += "\n\nThe reply seems to have been cut off: check the last card before you use it.";
+          }
         } catch (err) {
           ackText = `The stories were drafted but a card could not be saved: ${(err as Error).message}`;
         }
@@ -3096,7 +3117,13 @@ ${skillingNotes}`;
           "---",
           "",
         ].join("\n");
-        if (mode === "replace") {
+        if (!body.trim()) {
+          ackText = "The document in the reply was empty, so nothing was saved. Run it again.";
+          fastify.log.warn(`/${cmd}: reply had an empty artifact block`);
+        } else if (mode === "create" && !filename) {
+          ackText = notSaved("The reply had no file name, so nothing was saved. Run it again.", rawText);
+          fastify.log.warn(`/${cmd}: reply had no filename header`);
+        } else if (mode === "replace") {
           if (!target) {
             ackText = `Skill emitted \`mode: replace\` without a \`target:\` filename — refusing to write.`;
           } else {
@@ -3196,11 +3223,19 @@ ${skillingNotes}`;
           ackText = ackText + postscript;
         }
       } else {
-        // No artifact block; either the skill refused or it returned plain text.
+        // No artifact block: a broken reply, a refusal or a plain answer.
         const trimmed = rawText.trim();
-        ackText = trimmed.length > 0
-          ? trimmed
-          : "(skill returned no usable output)";
+        const broken = brokenBlockReason(rawText);
+        if (broken) {
+          ackText = notSaved(broken, rawText);
+          fastify.log.warn(`/${cmd}: ${broken} (${rawText.length} characters received)`);
+        } else if (!trimmed) {
+          ackText = "The reply was empty, so nothing was saved. Run it again.";
+          fastify.log.warn(`/${cmd}: empty reply`);
+        } else {
+          // A multi-card skill answers in plain text on purpose (its proposal).
+          ackText = meta.multi ? trimmed : `${trimmed}\n\n_Nothing was saved._`;
+        }
       }
 
       send({ type: "delta", text: ackText });
@@ -8763,6 +8798,10 @@ export async function startServer(): Promise<void> {
     scheduleBackups();
     await fastify.listen({ port: PORT, host: "127.0.0.1" });
     fastify.log.info(`Workspace: ${WORKSPACE}`);
+    void checkClaudeStatus(spawnRunner(CLAUDE_BIN), { auth: false }).then((status) => {
+      if (status.warning) fastify.log.warn(status.warning);
+      else if (!status.installed) fastify.log.warn(status.error ?? "Claude Code not found");
+    });
   } catch (err) {
     fastify.log.error(err);
     process.exit(1);
