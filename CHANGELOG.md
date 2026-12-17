@@ -2,14 +2,19 @@
 
 ## 2.0.0 (2026-12-17)
 
-Lapis 2: a new look and several new things to do in it.
+Lapis 2: a new look, a Feedback page, and a Context page you change by talking to Claude.
 
 ### New look
-- Sidebar navigation (a bottom bar on phones), rounded tonal cards, larger headings and a new pencil icon.
+- A sidebar replaces the top menu (a bottom bar on phones), with rounded tonal cards, larger headings and a new pencil icon.
+
+### Context page, rebuilt
+- It shows what Claude knows about you, your company and how you write, as readable text. The boxes where you edited files are gone.
+- To change anything, tell Claude in the chat beside it. Claude says what will change and saves only after you say yes.
+- A list of tools (feedback, analytics, tracker, roadmap, docs, help center, competitor watch) shows what is set up, with a button to set up or change each one.
+- It says which tools must be connected to Claude first, and shows "Not connected to Claude" until they are.
 
 ### New
-- Feedback page: search, filters, themes, a map and a chat over your feedback. It reads from the feedback tool you name in `lapis.yml` and never writes to it. Without one, the page says so.
-- Context page: a readable summary of what Claude knows and which tools are set up. You change it by telling Claude; no files to edit.
+- Feedback page: search, filters, themes, a map and a chat over your feedback. It reads from your feedback tool and never writes to it. Without one, the page says so and points to the Context page.
 - Attach files (PDF, images, text, Word) to a chat.
 - `/epic-writer` and `/story-writer`.
 - Plan roadmap: a chat across all opportunities that drafts Now / Next / Later.
@@ -18,7 +23,11 @@ Lapis 2: a new look and several new things to do in it.
 - Optional Mac app (`npm run app:install`).
 
 ### Also
+- README has a new "Using Lapis" section and new screenshots.
 - New `CONTRIBUTING.md` and issue templates (bug report, idea), and a private route for security reports.
+
+### If you are updating from 0.2
+- Your files stay as they are. If you used to edit them on the Context page, ask Claude there instead, or edit them in any text editor.
 
 ## 0.2.1 (2026-12-11)
 

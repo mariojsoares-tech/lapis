@@ -22,6 +22,9 @@ Skills are industry-neutral. The PM's context (about-me, company, voice, and the
 | `meeting` | Turns a transcript into a structured meeting record |
 | `competitor-watch-refresh` | Weekly refresh of the competitor-watch data files |
 | `onboarding` | First-run interview that writes the PM's context files (used by the welcome screen, not a slash command) |
+| `context-update` | The chat on the Context page: changes the context files when the PM asks (not a slash command) |
+| `epic-writer` | Writes a development epic description from the opportunity folder |
+| `story-writer` | Proposes user stories from a Figma design, one card per story |
 
 ## Using a skill
 

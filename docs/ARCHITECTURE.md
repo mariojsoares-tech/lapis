@@ -86,7 +86,7 @@ Until the workspace has a `lapis.yml`, every route except `/welcome` redirects t
 | File | Responsibility |
 |---|---|
 | `App.tsx`, `main.tsx` | Router shell, onboarding redirect, root render |
-| `TopBar.tsx` | Menu bar and the search palette (pages, opportunities, meetings including transcripts, tasks) |
+| `TopBar.tsx` | Sidebar (a bottom bar on narrow screens) and the search palette (pages, opportunities, meetings including transcripts, tasks) |
 | `ClaudeStatus.tsx` | `ClaudeStatusBanner` and `ClaudeStatusPanel`: install and sign-in instructions with a "Check again" button, fed by `/api/claude-status` |
 | `WelcomeView.tsx` | Welcome screen: status step, then the onboarding `Chat` |
 | `ContextView.tsx` | `/context`: summary, tool setup, errors, change chat, Redo onboarding |

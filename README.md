@@ -8,6 +8,7 @@ A local workspace for product managers: one folder per product opportunity, from
 |---|---|
 | ![An opportunity](docs/screenshots/opportunity.png) | ![Onboarding](docs/screenshots/onboarding.png) |
 | ![Present mode](docs/screenshots/present.png) | ![Feedback](docs/screenshots/feedback.png) |
+| ![Context](docs/screenshots/context.png) | |
 
 **Who it is for:** product managers who use a Mac and already have, or are willing to set up, Claude Code and a Claude plan. Lapis is built and tested on macOS only: the launcher uses Terminal and macOS tools, and Windows and Linux are not supported yet.
 
@@ -82,15 +83,34 @@ bin/lapis demo
 
 The first time, it installs what it needs and then opens http://localhost:5173 with a fictional workspace ("Tandem", a shift-scheduling SaaS): three opportunities, meetings, tasks, a competitor watch and an analytics snapshot, all invented. Refresh buttons and automatic summaries are off; chat and skills still call Claude. The workspace is a fresh copy inside the app folder (`.demo-run/`), wiped on every run, and never touches `~/Lapis`. Press Ctrl+C in that window to stop it. (`cd .app && npm run demo` does the same without opening the browser.)
 
+## Using Lapis
+
+The menu is a sidebar on a computer and a bar at the bottom on a phone-sized window. **Search** (Cmd+K) jumps to any page, opportunity, meeting or task.
+
+| Page | What you do there |
+|---|---|
+| Home | Pick up where you left off, see today's tasks and what needs attention |
+| Product | Your opportunities, each moving from feedback to measurement, with Claude beside it. **Plan roadmap** drafts Now / Next / Later across all of them |
+| Feedback | Search, filter and group the feedback from your feedback tool, or see it as a map |
+| Meetings, Tasks | Turn transcripts into records and keep track of your own to-dos |
+| Analytics, Competitor watch | Shown once set up |
+| Context | What Claude knows about you and which tools are set up |
+
+**First run.** Claude interviews you, shows a summary and saves it after you say yes.
+
+**Changing something later.** Open **Context**. Press **Change** or **Set up**, finish the sentence in the chat, check what Claude says it will change, and answer yes. You never edit a settings file.
+
+**Connecting a tool.** The tracker, roadmap, docs and help center are only names and links, so telling Claude on the Context page is enough. Feedback and analytics are read by Claude, so first connect the tool to Claude (claude.ai → Settings → Connectors, or `claude mcp add` in Terminal), then press **Set up** on the Context page. A tool shows **Not connected to Claude** until that first step is done.
+
 ## How Lapis uses Claude
 
 Lapis does not call any AI API itself. Every chat and skill runs the `claude` command (Claude Code) as a headless child process and streams the answer to the browser, using your login, plan and connectors.
 
 Start it from Terminal: the app uses the `claude` on the PATH of the shell that launched it. If Claude Code is missing or signed out, the welcome screen and a banner say so.
 
-To let Analytics read your analytics tool, connect that tool to Claude Code first, with `claude mcp add ...` or a claude.ai connector. See [Integrations](#integrations).
+To let Feedback and Analytics read your tools, connect them to Claude Code first, with `claude mcp add ...` or a claude.ai connector. See [Integrations](#integrations).
 
-The first time, every page sends you to `/welcome`. The **Context** page (`/context`) shows and edits your answers later, and has **Redo onboarding**. Logs for the background run are in `.app/.lapis.log`.
+The first time, every page sends you to `/welcome`. The **Context** page (`/context`) shows your answers later, lets you change them by telling Claude, and has **Redo onboarding**. Logs for the background run are in `.app/.lapis.log`.
 
 ## How it works
 
@@ -126,7 +146,7 @@ Type `/` in the chat to see them, or use the suggested buttons the lifecycle sho
 | `/log`, `/forward`, `/park`, `/decision` | Append entries to the opportunity's thinking log |
 | `/feedback`, `/prototype`, `/development` | Save a link as a feedback, prototype or development card |
 
-Two more skills run without a slash command: `onboarding` (the first-run interview) and `competitor-watch-refresh` (the weekly competitor refresh, also callable by hand). To add your own, see [`_skills/README.md`](_skills/README.md).
+Three more skills run without a slash command: `onboarding` (the first-run interview), `context-update` (the chat on the Context page) and `competitor-watch-refresh` (the weekly competitor refresh, also callable by hand). To add your own, see [`_skills/README.md`](_skills/README.md).
 
 ## Integrations
 
@@ -134,7 +154,7 @@ All are optional. A module you do not configure disappears from the menu and Hom
 
 | Integration | What Lapis does | What it needs |
 |---|---|---|
-| Tracker, roadmap, docs | Links on cards, a tracker base URL for ticket links, and the target tool named in the design-task, roadmap-item and business-case skills | Nothing. They are URLs and names in `lapis.yml`; Lapis does not call those tools |
+| Tracker, roadmap, docs | Links on cards, a tracker base URL for ticket links, and the target tool named in the design-task, roadmap-item and business-case skills | Nothing. They are URLs and names you give Claude on the Context page; Lapis does not call those tools |
 | Analytics | Renders dashboard snapshots (`_data/analytics/<slug>.json`). "Refresh now" has Claude read the dashboard and rewrite the snapshot | Your analytics tool connected to Claude Code through MCP. Lapis finds the connector by matching its name against `tool` in `lapis.yml`; set `mcp_tools` only to override that list. See [docs/analytics-snapshot.md](docs/analytics-snapshot.md) and `_bin/refresh-analytics.sh` |
 | Competitor watch | Weekly digest per domain. You run the first refresh by hand; after that it refreshes weekly while the server is running, and on demand | Only the CLI's own `WebSearch` and `WebFetch`. No connector |
 | Help center | `/feedback-reply` searches the URL you configure | Nothing beyond the URL |
