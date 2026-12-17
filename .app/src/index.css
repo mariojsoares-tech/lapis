@@ -8781,35 +8781,6 @@ a.present-src:hover { background: color-mix(in srgb, var(--lapis-prime-blue) 20%
   font-size: 12.5px;
   color: var(--lapis-slate);
 }
-.context-textarea {
-  width: 100%;
-  box-sizing: border-box;
-  min-height: 180px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12.5px;
-  line-height: 1.5;
-}
-.context-actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 8px;
-}
-.context-save,
-.context-redo {
-  padding: 6px 14px;
-  border: 1px solid var(--md-sys-color-outline);
-  border-radius: var(--md-sys-shape-corner-extra-small);
-  font-size: 13px;
-}
-.context-save:hover:not(:disabled),
-.context-redo:hover {
-  border-color: var(--accent);
-}
-.context-saved {
-  font-size: 12.5px;
-  color: var(--lapis-slate);
-}
 .context-error {
   font-size: 12.5px;
   color: #b3261e;
@@ -12533,4 +12504,106 @@ a:focus-visible {
 /* Keep the header and result count clear of the "Ask Claude" tab. */
 .fb-view:not(.with-chat) .ovw-container {
   padding-right: 56px;
+}
+
+/* Context page: what Claude knows on the left, the chat that changes it on
+   the right. Nothing is typed into the files by hand. */
+.context-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
+  gap: 16px;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 16px;
+  align-items: start;
+}
+.context-layout .context-col {
+  max-width: none;
+  margin: 0;
+  padding: 28px 0 64px;
+  min-width: 0;
+}
+.context-chat {
+  position: sticky;
+  top: 16px;
+  height: calc(100vh - var(--topbar-h) - 32px);
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+}
+.context-card {
+  margin: 16px 0;
+  padding: 18px 20px;
+  border-radius: 24px;
+  background: var(--md-sys-color-surface-container, #eceef8);
+}
+.context-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.context-ask {
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--md-sys-color-surface-container-highest, #dde3f2);
+  color: var(--lapis-prime-blue);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.context-facts {
+  margin: 10px 0 0;
+  font-size: 13.5px;
+}
+.context-facts > div {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 12px;
+  padding: 3px 0;
+}
+.context-facts dt {
+  color: var(--lapis-slate);
+}
+.context-facts dd {
+  margin: 0;
+}
+.context-prose {
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+.context-prose > :last-child {
+  margin-bottom: 0;
+}
+.context-card .context-integrations li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+}
+.context-tool {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.context-tool span {
+  color: var(--lapis-slate);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 900px) {
+  .context-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .context-layout .context-col {
+    padding-bottom: 8px;
+  }
+  .context-chat {
+    position: static;
+    height: 70vh;
+    margin-bottom: 96px;
+  }
 }

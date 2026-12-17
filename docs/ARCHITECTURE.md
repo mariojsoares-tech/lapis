@@ -68,7 +68,7 @@ The opportunity card's filename is not fixed. Newer cards are date-prefixed (`<d
 |---|---|---|
 | `/` | `HomeView` | Daily briefing: greeting, Today (due and overdue tasks plus quick add), Pick up where you left off, Recent activity, analytics card when configured |
 | `/welcome` | `WelcomeView` | First run: Claude Code status, then the onboarding interview. `?redo=1` starts a fresh interview over the current files |
-| `/context` | `ContextView` | Shows and edits the four context files, which integrations are on, parse errors, and **Redo onboarding** |
+| `/context` | `ContextView` | Read-only summary of the four context files and the tools, parse errors, **Redo onboarding**, and a chat (`/api/context-chat`, skill `context-update`) that changes them through the marker pattern |
 | `/product` | `OpportunitiesView` | All opportunities as cards, grouped by product or ranked by priority score, archived list at the bottom |
 | `/product/:slug` | `ProductView` | One opportunity: lifecycle plus the Claude chat. `?next=<command>` runs that command once on open |
 | `/product/:slug/present` | `PresentView` | Full-screen Present mode |
@@ -89,7 +89,7 @@ Until the workspace has a `lapis.yml`, every route except `/welcome` redirects t
 | `TopBar.tsx` | Menu bar and the search palette (pages, opportunities, meetings including transcripts, tasks) |
 | `ClaudeStatus.tsx` | `ClaudeStatusBanner` and `ClaudeStatusPanel`: install and sign-in instructions with a "Check again" button, fed by `/api/claude-status` |
 | `WelcomeView.tsx` | Welcome screen: status step, then the onboarding `Chat` |
-| `ContextView.tsx` | `/context`: files, integration state, connectors, errors, Redo onboarding |
+| `ContextView.tsx` | `/context`: summary, tool setup, errors, change chat, Redo onboarding |
 | `profile.ts` | `useProfile()`: one shared fetch of `/api/profile` (names, products, segments, which modules exist, demo flag) |
 | `connectors.ts` | `connectorMatchesTool`: whether a Claude Code connector matches a configured tool name (same rule as `deriveMcpTools` on the server) |
 | `HomeView.tsx`, `PickUpPanel.tsx` | Home; Pick up shows the three most recently active opportunities with their next suggested command |
@@ -148,7 +148,7 @@ Cards carry frontmatter (`type`, `title`, `phase`, `created`, optionally `revise
 
 **Redo.** Redo onboarding clears that history (`DELETE /api/onboarding/chat-history`) and opens `/welcome?redo=1`; the server feeds the current files into the new interview. Redoing never deletes data: see the competitor sync below.
 
-`PUT /api/context/:file` edits a single file from the Context page, with the same allowlist and the same `lapis.yml` validation.
+After onboarding, the Context page chat is the only way the app changes these files; it runs the same handler as onboarding with the `context-update` skill, and is given the connectors' read-only tool names (from the CLI's init event) for `integrations.feedback.mcp_tools`.
 
 ## How the server talks to the CLI
 

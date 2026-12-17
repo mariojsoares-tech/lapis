@@ -1,18 +1,33 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { marked } from "marked";
+import { Chat } from "./Chat";
 import { ClaudeStatusPanel, type ClaudeStatus } from "./ClaudeStatus";
 import { connectorMatchesTool } from "./connectors";
+import { displayToolName } from "./profile";
+
+// What Claude knows about the PM and which tools are set up. Nothing here is
+// edited by hand: the PM tells Claude what to change in the chat beside it, and
+// the server writes the files.
 
 type ContextFile = "lapis.yml" | "about-me.md" | "company.md" | "voice.md";
 
+type Named = { kind: string };
 type ContextResponse = {
   config: {
+    pm_name?: string;
+    company_name?: string;
+    products?: string[];
+    segments?: string[];
+    spelling?: string;
     integrations: {
-      tracker?: unknown;
-      roadmap?: unknown;
-      docs?: unknown;
+      tracker?: Named;
+      roadmap?: Named;
+      docs?: Named;
+      help_center_url?: string;
+      feedback?: { tool: string };
       analytics?: { tool: string };
-      competitor_watch?: unknown;
+      competitor_watch?: { domains: { companies: { name: string }[] }[] };
     };
   };
   errors: string[];
@@ -20,100 +35,63 @@ type ContextResponse = {
   truncated: boolean;
 };
 
-const SECTIONS: { file: ContextFile; title: string; hint: string }[] = [
-  { file: "lapis.yml", title: "lapis.yml", hint: "Your name, company, products and integrations." },
-  { file: "about-me.md", title: "about-me.md", hint: "Your role, focus and how you like to work." },
-  { file: "company.md", title: "company.md", hint: "What the company does and who it serves." },
-  { file: "voice.md", title: "voice.md", hint: "How you write: tone, style and habits." },
+const PROFILE: { file: ContextFile; title: string; ask: string }[] = [
+  { file: "about-me.md", title: "About you", ask: "I want to update what you know about me: " },
+  { file: "company.md", title: "Your company", ask: "I want to update what you know about my company: " },
+  { file: "voice.md", title: "How you write", ask: "I want to change how you write for me: " },
 ];
 
-type Row = { name: string; state: "Configured" | "Not configured" | "Connector missing" };
+type Tool = {
+  name: string;
+  what: string;
+  // Read by Claude through a connection made outside Lapis (not just a link).
+  needsConnection: boolean;
+  value: string | null;
+  state: "Set up" | "Not set up" | "Not connected to Claude";
+  ask: string;
+};
 
-function integrationRows(cfg: ContextResponse["config"], connectorNames: string[]): Row[] {
+function tools(cfg: ContextResponse["config"], connectors: string[]): Tool[] {
   const i = cfg.integrations ?? {};
-  const on = (v: unknown): Row["state"] => (v ? "Configured" : "Not configured");
-  const analytics: Row["state"] = !i.analytics
-    ? "Not configured"
-    : connectorMatchesTool(connectorNames, i.analytics.tool)
-      ? "Configured"
-      : "Connector missing";
+  const tool = (
+    name: string,
+    what: string,
+    value: string | null,
+    ask: string,
+    needsConnection = false,
+  ): Tool => ({
+    name,
+    what,
+    value,
+    needsConnection,
+    state: !value
+      ? "Not set up"
+      : needsConnection && !connectorMatchesTool(connectors, value)
+        ? "Not connected to Claude"
+        : "Set up",
+    ask: value ? `I want to change my ${name.toLowerCase()} setup: ` : ask,
+  });
+  const named = (v?: Named) => (v ? displayToolName(v.kind) : null);
+  const companies = i.competitor_watch?.domains.flatMap((d) => d.companies.map((c) => c.name)) ?? [];
   return [
-    { name: "Tracker", state: on(i.tracker) },
-    { name: "Roadmap", state: on(i.roadmap) },
-    { name: "Docs", state: on(i.docs) },
-    { name: "Analytics", state: analytics },
-    { name: "Competitor watch", state: on(i.competitor_watch) },
+    tool("Feedback", "Fills the Feedback page. Lapis only reads from it.", i.feedback?.tool ?? null,
+      "Set up the Feedback page. My feedback tool is ", true),
+    tool("Analytics", "Shows your dashboards on Home and Analytics.", i.analytics?.tool ?? null,
+      "Set up analytics. My analytics tool is ", true),
+    tool("Tracker", "Links from cards to your tickets.", named(i.tracker),
+      "Set up my tracker. The tool and its web address are "),
+    tool("Roadmap", "Names your roadmap tool and links to it.", named(i.roadmap),
+      "Set up my roadmap tool. It is "),
+    tool("Docs", "Names where your documents live.", named(i.docs), "Set up my docs tool. It is "),
+    tool("Help center", "Searched when drafting replies to feedback.", i.help_center_url ?? null,
+      "Set up my help center. Its web address is "),
+    tool("Competitor watch", "A weekly digest of what competitors ship.", companies.join(", ") || null,
+      "Track these competitors every week: "),
   ];
 }
 
-type SaveState = { kind: "idle" } | { kind: "saving" } | { kind: "saved" } | { kind: "error"; message: string };
-
-function FileSection({
-  file,
-  title,
-  hint,
-  initial,
-  onSaved,
-}: {
-  file: ContextFile;
-  title: string;
-  hint: string;
-  initial: string;
-  onSaved: () => void;
-}) {
-  const [text, setText] = useState(initial);
-  const [state, setState] = useState<SaveState>({ kind: "idle" });
-
-  useEffect(() => setText(initial), [initial]);
-
-  const save = async () => {
-    setState({ kind: "saving" });
-    try {
-      const r = await fetch(`/api/context/${encodeURIComponent(file)}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ body: text }),
-      });
-      if (r.ok) {
-        setState({ kind: "saved" });
-        onSaved();
-      } else {
-        const d = (await r.json().catch(() => ({}))) as { error?: string };
-        setState({ kind: "error", message: d.error ?? `Could not save (${r.status})` });
-      }
-    } catch {
-      setState({ kind: "error", message: "Could not reach the server." });
-    }
-  };
-
-  return (
-    <section className="context-section">
-      <h2 className="context-section-title">{title}</h2>
-      <p className="context-hint">{hint}</p>
-      <textarea
-        className="context-textarea"
-        aria-label={title}
-        value={text}
-        spellCheck={false}
-        onChange={(e) => {
-          setText(e.target.value);
-          setState({ kind: "idle" });
-        }}
-      />
-      <div className="context-actions">
-        <button type="button" className="context-save" disabled={state.kind === "saving"} onClick={() => void save()}>
-          Save
-        </button>
-        {state.kind === "saved" ? <span className="context-saved">Saved</span> : null}
-        {state.kind === "error" ? (
-          <span className="context-error" role="alert">
-            {state.message}
-          </span>
-        ) : null}
-      </div>
-    </section>
-  );
-}
+// The file's own "# Title" repeats the card's heading; raw HTML stays text.
+const render = (body: string) => marked.parse(body.replace(/^\s*#\s.*\n/, "").replace(/</g, "&lt;")) as string;
 
 export function ContextView() {
   const navigate = useNavigate();
@@ -121,6 +99,9 @@ export function ContextView() {
   const [failed, setFailed] = useState(false);
   const [claude, setClaude] = useState<ClaudeStatus | null>(null);
   const [connectors, setConnectors] = useState<string[]>([]);
+  const [prefill, setPrefill] = useState<{ text: string; nonce: number } | undefined>();
+  const [chatVersion, setChatVersion] = useState(0);
+  const chatRef = useRef<HTMLElement | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -131,6 +112,13 @@ export function ContextView() {
     } catch {
       setFailed(true);
     }
+  }, []);
+
+  const loadConnectors = useCallback(() => {
+    fetch("/api/claude-connectors")
+      .then((r) => (r.ok ? r.json() : { servers: [] }))
+      .then((d: { servers?: { name: string }[] }) => setConnectors((d.servers ?? []).map((s) => s.name)))
+      .catch(() => undefined);
   }, []);
 
   const loadClaude = useCallback(async (refresh: boolean) => {
@@ -145,11 +133,23 @@ export function ContextView() {
   useEffect(() => {
     void load();
     void loadClaude(false);
-    fetch("/api/claude-connectors")
-      .then((r) => (r.ok ? r.json() : { servers: [] }))
-      .then((d: { servers?: { name: string }[] }) => setConnectors((d.servers ?? []).map((s) => s.name)))
-      .catch(() => undefined);
-  }, [load, loadClaude]);
+    loadConnectors();
+  }, [load, loadClaude, loadConnectors]);
+
+  const ask = (text: string) => {
+    setPrefill({ text, nonce: Date.now() });
+    chatRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
+
+  const onSaved = useCallback(() => {
+    void load();
+    loadConnectors();
+  }, [load, loadConnectors]);
+
+  const clearChat = async () => {
+    await fetch("/api/context-chat/chat-history", { method: "DELETE" }).catch(() => undefined);
+    setChatVersion((v) => v + 1);
+  };
 
   const redo = async () => {
     // Start the conversation fresh; the server feeds in the current files.
@@ -160,60 +160,127 @@ export function ContextView() {
   if (failed) return <main className="context-page"><p className="context-error">Could not load your context.</p></main>;
   if (!data) return <main className="context-page" aria-busy="true" />;
 
-  const rows = integrationRows(data.config, connectors);
+  const { config } = data;
+  const facts: [string, string][] = [
+    ["Name", config.pm_name ?? ""],
+    ["Company", config.company_name ?? ""],
+    ["Products", (config.products ?? []).join(", ")],
+    ["Customer segments", (config.segments ?? []).join(", ")],
+    ["Spelling", config.spelling === "en-US" ? "US English" : "UK English"],
+  ];
 
   return (
     <main className="context-page">
-      <div className="context-col">
-        <h1 className="context-title">Context</h1>
-        <p className="context-hint">
-          These files tell Claude who you are and what you work on. Changes apply to your next conversation.
-          The name in the Home greeting updates after you reload.
-        </p>
-        {data.truncated ? (
-          <p className="context-warning" role="status">
-            Your context is longer than 4000 characters; the end is cut off in prompts.
+      <div className="context-layout">
+        <div className="context-col">
+          <h1 className="context-title">Context</h1>
+          <p className="context-hint">
+            What Claude knows about you and your tools. To change anything, tell Claude in the chat.
           </p>
-        ) : null}
-        {data.errors.length > 0 ? (
-          <div className="context-warning" role="alert">
-            <p>lapis.yml has problems. The fields listed below use their defaults until you fix them:</p>
-            <ul>
-              {data.errors.map((e) => (
-                <li key={e}>{e}</li>
+          {data.truncated ? (
+            <p className="context-warning" role="status">
+              There is more here than Claude can take in at once; the end is cut off. Ask Claude to shorten it.
+            </p>
+          ) : null}
+          {data.errors.length > 0 ? (
+            <div className="context-warning" role="alert">
+              <p>Some settings could not be read, so defaults are used. Ask Claude to fix them:</p>
+              <ul>
+                {data.errors.map((e) => (
+                  <li key={e}>{e}</li>
+                ))}
+              </ul>
+              <button type="button" className="context-ask" onClick={() => ask("Please fix the settings errors.")}>
+                Ask Claude
+              </button>
+            </div>
+          ) : null}
+
+          <section className="context-card">
+            <div className="context-card-head">
+              <h2 className="context-section-title">Basics</h2>
+              <button type="button" className="context-ask" onClick={() => ask("I want to change my basics: ")}>
+                Change
+              </button>
+            </div>
+            <dl className="context-facts">
+              {facts.map(([k, v]) => (
+                <div key={k}>
+                  <dt>{k}</dt>
+                  <dd>{v || "Not set"}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+
+          {PROFILE.map((s) => (
+            <section key={s.file} className="context-card">
+              <div className="context-card-head">
+                <h2 className="context-section-title">{s.title}</h2>
+                <button type="button" className="context-ask" onClick={() => ask(s.ask)}>
+                  Change
+                </button>
+              </div>
+              {data.files[s.file]?.trim() ? (
+                <div className="context-prose" dangerouslySetInnerHTML={{ __html: render(data.files[s.file]!) }} />
+              ) : (
+                <p className="context-hint">Nothing yet.</p>
+              )}
+            </section>
+          ))}
+
+          <section className="context-card">
+            <h2 className="context-section-title">Tools</h2>
+            <p className="context-hint">
+              Press Set up and finish the sentence in the chat. Feedback and Analytics also need the tool connected to
+              Claude first: in claude.ai under Settings → Connectors, or with <code>claude mcp add</code> in Terminal.
+              The others are only names and links.
+            </p>
+            <ul className="context-integrations">
+              {tools(config, connectors).map((t) => (
+                <li key={t.name}>
+                  <div className="context-tool">
+                    <strong>{t.name}</strong>
+                    <span>{t.value ?? t.what}</span>
+                  </div>
+                  <span
+                    className={`context-pill${t.state === "Set up" ? " ok" : t.state === "Not set up" ? "" : " warn"}`}
+                  >
+                    {t.state}
+                  </span>
+                  <button type="button" className="context-ask" onClick={() => ask(t.ask)}>
+                    {t.value ? "Change" : "Set up"}
+                  </button>
+                </li>
               ))}
             </ul>
-          </div>
-        ) : null}
+          </section>
 
-        {SECTIONS.map((s) => (
-          <FileSection key={s.file} {...s} initial={data.files[s.file] ?? ""} onSaved={() => void load()} />
-        ))}
+          <section className="context-card">
+            <h2 className="context-section-title">Claude Code</h2>
+            {claude ? (
+              <ClaudeStatusPanel status={claude} onRecheck={() => void loadClaude(true)} />
+            ) : (
+              <p className="context-hint">Checking…</p>
+            )}
+          </section>
 
-        <section className="context-section">
-          <h2 className="context-section-title">Claude</h2>
-          {claude ? <ClaudeStatusPanel status={claude} onRecheck={() => void loadClaude(true)} /> : <p className="context-hint">Checking…</p>}
-        </section>
-
-        <section className="context-section">
-          <h2 className="context-section-title">Integrations</h2>
-          <ul className="context-integrations">
-            {rows.map((r) => (
-              <li key={r.name}>
-                <span>{r.name}</span>
-                <span className={`context-pill${r.state === "Configured" ? " ok" : r.state === "Connector missing" ? " warn" : ""}`}>
-                  {r.state}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section className="context-section">
-          <button type="button" className="context-redo" onClick={() => void redo()}>
+          <button type="button" className="context-ask" onClick={() => void redo()}>
             Redo onboarding
           </button>
-        </section>
+        </div>
+
+        <aside className="pane pane-claude context-chat" ref={chatRef} aria-label="Change your context with Claude">
+          <div className="pane-header">
+            <span className="pane-header-title chat-header-title">Claude</span>
+            <div className="pane-header-actions">
+              <button type="button" className="header-button" onClick={() => void clearChat()} title="Clear the conversation">
+                Clear
+              </button>
+            </div>
+          </div>
+          <Chat key={chatVersion} scope={{ kind: "context" }} prefill={prefill} onOnboardingComplete={onSaved} />
+        </aside>
       </div>
     </main>
   );

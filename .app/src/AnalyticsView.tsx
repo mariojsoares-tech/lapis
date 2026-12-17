@@ -1368,7 +1368,7 @@ export function AnalyticsView() {
     return (
       <div className="an-view">
         <div className="an-error">
-          No dashboards are configured. Add one under integrations.analytics in lapis.yml.
+          No dashboards yet. <a href="/context">Set up analytics on the Context page</a>.
         </div>
       </div>
     );

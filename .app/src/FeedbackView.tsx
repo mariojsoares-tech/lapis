@@ -378,16 +378,10 @@ export function FeedbackView() {
           <div className="fb-empty">
             <p>No feedback tool is connected to Lapis, so there is nothing to show here yet.</p>
             <p>
-              To use this page, connect your feedback tool to Claude, then name it in <code>lapis.yml</code> under{" "}
-              <code>integrations.feedback</code>, together with the read tools Lapis may use:
+              To use this page, connect your feedback tool to Claude, then{" "}
+              <Link to="/context">set it up on the Context page</Link>: press Set up next to Feedback and tell Claude
+              which tool you use.
             </p>
-            <pre>{`integrations:
-  feedback:
-    tool: Acme Feedback
-    mcp_tools:
-      - mcp__acme__list_items
-      - mcp__acme__get_item
-    instructions: All items in the "Product feedback" board`}</pre>
             <p>Lapis only reads from the tool. It never creates or changes anything there.</p>
           </div>
         </div>

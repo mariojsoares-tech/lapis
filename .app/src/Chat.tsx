@@ -19,6 +19,7 @@ export type ChatScope =
   | { kind: "meetings-inbox" }
   | { kind: "tasks-inbox" }
   | { kind: "onboarding" }
+  | { kind: "context" }
   | { kind: "roadmap" }
   | { kind: "feedback" };
 
@@ -27,6 +28,7 @@ function chatApiBase(scope: ChatScope): string {
   if (scope.kind === "meeting") return `/api/meetings/${encodeURIComponent(scope.id)}`;
   if (scope.kind === "tasks-inbox") return `/api/tasks-inbox`;
   if (scope.kind === "onboarding") return `/api/onboarding`;
+  if (scope.kind === "context") return `/api/context-chat`;
   if (scope.kind === "roadmap") return `/api/roadmap`;
   if (scope.kind === "feedback") return `/api/feedback`;
   return `/api/meetings-inbox`;
@@ -489,6 +491,7 @@ export function Chat({
   onCommandHandled,
   disabled = false,
   onOnboardingComplete,
+  prefill,
 }: {
   scope: ChatScope;
   initialDraft?: string;
@@ -501,8 +504,12 @@ export function Chat({
   disabled?: boolean;
   /** Onboarding scope: the context files were saved. */
   onOnboardingComplete?: (written: string[]) => void;
+  /** Puts a ready-made message in the box for the PM to send or change. */
+  prefill?: { text: string; nonce: number };
 }) {
-  const onboarding = scope.kind === "onboarding";
+  // The Context page's chat behaves like onboarding (no commands, no files),
+  // except that the PM speaks first.
+  const onboarding = scope.kind === "onboarding" || scope.kind === "context";
   const apiBase = chatApiBase(scope);
   const logDecisionUrl =
     scope.kind === "opportunity"
@@ -579,7 +586,7 @@ export function Chat({
     if (scope.kind === "opportunity") return `/api/opportunities/${encodeURIComponent(scope.slug)}/chat-state`;
     if (scope.kind === "meeting") return `/api/meetings/${encodeURIComponent(scope.id)}/chat-state`;
     if (scope.kind === "tasks-inbox") return `/api/tasks-inbox/chat-state`;
-    if (scope.kind === "onboarding") return null;
+    if (scope.kind === "onboarding" || scope.kind === "context") return null;
     if (scope.kind === "roadmap") return `/api/roadmap/chat-state`;
     if (scope.kind === "feedback") return `/api/feedback/chat-state`;
     return `/api/meetings-inbox/chat-state`;
@@ -812,13 +819,19 @@ export function Chat({
     }
   }, [apiBase, streaming, disabled, attachments, uploading, fetchPhaseStatus, onTurnComplete, refreshChatState, onOnboardingComplete]);
 
+  useEffect(() => {
+    if (!prefill) return;
+    setDraft(prefill.text);
+    inputRef.current?.focus();
+  }, [prefill]);
+
   // Onboarding opens with Claude's first question, once Claude is usable.
   useEffect(() => {
-    if (!onboarding || !historyLoaded || disabled || autoStartedRef.current) return;
+    if (scope.kind !== "onboarding" || !historyLoaded || disabled || autoStartedRef.current) return;
     if (history.length > 0) return;
     autoStartedRef.current = true;
     void doSend("", { start: true });
-  }, [onboarding, historyLoaded, disabled, history.length, doSend]);
+  }, [scope.kind, historyLoaded, disabled, history.length, doSend]);
 
   const send = useCallback(() => doSend(draft), [doSend, draft]);
 
@@ -1035,7 +1048,9 @@ export function Chat({
           <div className="chat-empty">
             <CritterMark size={72} />
             <p>
-              {onboarding
+              {scope.kind === "context"
+                ? "Tell Claude what to change."
+                : onboarding
                 ? disabled
                   ? "Claude joins as soon as Claude Code is ready."
                   : "Claude is getting ready…"
@@ -1052,7 +1067,9 @@ export function Chat({
                         : "Add a meeting or ask across all of them."}
             </p>
             <span className="chat-empty-sub">
-              {onboarding
+              {scope.kind === "context"
+                ? "For example: “I moved to another product” or “Connect our feedback tool”."
+                : onboarding
                 ? "About ten short questions. Skip any you like."
                 : scope.kind === "meetings-inbox"
                 ? "Type /meeting then paste a transcript. Claude can see every meeting."
@@ -1329,7 +1346,7 @@ export function Chat({
             ref={inputRef}
             className="chat-input"
             placeholder={
-              streaming ? "Claude is working…" : onboarding ? "Type your answer, or skip…" : "Message Claude…"
+              streaming ? "Claude is working…" : scope.kind === "onboarding" ? "Type your answer, or skip…" : "Message Claude…"
             }
             value={draft}
             onChange={(e) => setDraft(e.target.value)}

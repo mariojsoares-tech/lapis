@@ -3,11 +3,10 @@ import {
   applyOnboardingFiles,
   buildPmContext,
   parseContextFileBlocks,
-  parseLapisYml,
+  isReadOnlyTool, parseLapisYml,
   readContext,
   stripContextFileBlocks,
   visibleOnboardingText,
-  writeContextFile,
   type LapisConfig,
 } from "./context.js";
 import { getClaudeStatus, spawnRunner } from "./claude-status.js";
@@ -1991,7 +1990,7 @@ function noteToolUse(event: any, send: (e: unknown) => void): void {
 // latest so the chat can flag what needs fixing.
 
 type ConnectorStatus = { name: string; status: string; source: string };
-let claudeConnectors: { servers: ConnectorStatus[]; updated_at: string } | null = null;
+let claudeConnectors: { servers: ConnectorStatus[]; tools?: string[]; updated_at: string } | null = null;
 const CLAUDE_CONNECTORS_PATH = path.join(WORKSPACE, "_data", "claude-connectors.json");
 
 function noteConnectors(event: any): void {
@@ -2002,6 +2001,9 @@ function noteConnectors(event: any): void {
       status: String(m.status ?? "unknown"),
       source: String(m.source ?? ""),
     })),
+    tools: Array.isArray(event.tools)
+      ? event.tools.map(String).filter((t: string) => t.startsWith("mcp__"))
+      : [],
     updated_at: new Date().toISOString(),
   };
   fs.writeFile(CLAUDE_CONNECTORS_PATH, JSON.stringify(claudeConnectors, null, 2)).catch(() => undefined);
@@ -4693,20 +4695,6 @@ fastify.get("/api/context", async () => {
   return { config, errors, files, truncated: buildPmContext(files, config).truncated };
 });
 
-fastify.put<{ Params: { file: string }; Body: { body?: unknown } }>("/api/context/:file", async (req, reply) => {
-  const body = req.body?.body;
-  if (typeof body !== "string") {
-    reply.code(400);
-    return { error: "body must be a string" };
-  }
-  const result = await writeContextFile(WORKSPACE, req.params.file, body);
-  if (!result.ok) {
-    reply.code(400);
-    return { error: result.error };
-  }
-  return { ok: true };
-});
-
 // ── Onboarding chat ─────────────────────────────────────────────────────────
 // First-run interview (/welcome). Claude only talks; it writes the context
 // files by emitting marker blocks that the server validates and saves.
@@ -4718,9 +4706,12 @@ const ONBOARDING_KICKOFF =
   "(The PM has just opened the Lapis welcome screen and has not written anything yet. Start the onboarding with your first message.)";
 const ONBOARDING_SAVED = "Saved your context files.";
 
-async function readOnboardingHistory(): Promise<ChatTurn[]> {
+// The Context page's chat: the same kind of talk, for later changes.
+const CONTEXT_HISTORY_PATH = path.join(WORKSPACE, "_context", "_context-chat.jsonl");
+
+async function readOnboardingHistory(file = ONBOARDING_HISTORY_PATH): Promise<ChatTurn[]> {
   try {
-    const raw = await fs.readFile(ONBOARDING_HISTORY_PATH, "utf8");
+    const raw = await fs.readFile(file, "utf8");
     return raw
       .split("\n")
       .filter((line) => line.trim().length > 0)
@@ -4737,10 +4728,10 @@ async function readOnboardingHistory(): Promise<ChatTurn[]> {
   }
 }
 
-async function appendOnboardingTurns(turns: ChatTurn[]): Promise<void> {
+async function appendOnboardingTurns(turns: ChatTurn[], file = ONBOARDING_HISTORY_PATH): Promise<void> {
   if (turns.length === 0) return;
-  await fs.mkdir(path.dirname(ONBOARDING_HISTORY_PATH), { recursive: true });
-  await fs.appendFile(ONBOARDING_HISTORY_PATH, turns.map((t) => JSON.stringify(t)).join("\n") + "\n", "utf8");
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  await fs.appendFile(file, turns.map((t) => JSON.stringify(t)).join("\n") + "\n", "utf8");
 }
 
 // Connectors seen in the latest Claude run, so the interview can tell whether
@@ -4761,13 +4752,18 @@ async function onboardingConnectorsBlock(): Promise<string> {
   return `<connectors>\n${body}\n</connectors>`;
 }
 
-async function buildOnboardingSystemPrompt(history: ChatTurn[]): Promise<string> {
-  const skill = (await loadSkillBody("onboarding")) ?? "Interview the PM to set up Lapis.";
+async function buildOnboardingSystemPrompt(history: ChatTurn[], name = "onboarding"): Promise<string> {
+  const skill = (await loadSkillBody(name)) ?? "Interview the PM to set up Lapis.";
   const { files } = await readContext(WORKSPACE);
   const current = (Object.entries(files) as [string, string | null][])
     .filter(([, body]) => body !== null && body.trim() !== "")
     .map(([name, body]) => `<file name="${name}">\n${body!.trim()}\n</file>`);
   const parts = [skill.trim(), await onboardingConnectorsBlock()];
+  if (name === "context-update") {
+    // Tool names the PM's connectors offer that only read, as seen in the
+    // latest Claude run. The feedback page may use nothing else.
+    parts.push(`<read-tools>\n${(claudeConnectors?.tools ?? []).filter(isReadOnlyTool).join("\n") || "none seen yet"}\n</read-tools>`);
+  }
   if (current.length) parts.push(`<current-context>\n${current.join("\n")}\n</current-context>`);
   parts.push(
     history.length
@@ -4777,6 +4773,41 @@ async function buildOnboardingSystemPrompt(history: ChatTurn[]): Promise<string>
       : "<prior-turns></prior-turns>",
   );
   return parts.join("\n\n");
+}
+
+// Starts Claude just long enough to hear which connector tools exist: they are
+// listed in its first event, and the run is stopped right there.
+function discoverTools(): Promise<void> {
+  return new Promise((resolve) => {
+    const child = spawn(
+      CLAUDE_BIN,
+      ["-p", "Reply OK.", "--output-format", "stream-json", "--verbose", "--disallowed-tools", DISALLOWED_TOOLS_ONBOARDING.join(",")],
+      { cwd: WORKSPACE, env: process.env, stdio: ["ignore", "pipe", "ignore"] },
+    );
+    const timer = setTimeout(() => child.kill("SIGTERM"), 30_000);
+    let buf = "";
+    child.stdout.setEncoding("utf8");
+    child.stdout.on("data", (chunk: string) => {
+      const lines = (buf + chunk).split("\n");
+      buf = lines.pop() ?? "";
+      for (const line of lines) {
+        try {
+          const event = JSON.parse(line);
+          if (event.type !== "system" || event.subtype !== "init") continue;
+          noteConnectors(event);
+          child.kill("SIGTERM");
+        } catch {
+          // Not an event line.
+        }
+      }
+    });
+    const done = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    child.on("error", done);
+    child.on("close", done);
+  });
 }
 
 // One Claude run. Streams the visible part of the reply (never the file
@@ -4883,7 +4914,12 @@ fastify.delete("/api/onboarding/chat-history", async (_req, reply) => {
 
 // Body: { message } for a PM reply, or { start: true } to have Claude open
 // the conversation (nothing is saved as a PM turn for that).
-fastify.post<{ Body: { message?: string; start?: boolean } }>("/api/onboarding/chat", async (req, reply) => {
+async function setupChat(
+  req: { body?: { message?: string; start?: boolean } },
+  reply: any,
+  skillName: "onboarding" | "context-update",
+  historyFile: string,
+) {
   const message = (req.body?.message ?? "").trim();
   const start = req.body?.start === true && !message;
   if (!message && !start) {
@@ -4910,19 +4946,21 @@ fastify.post<{ Body: { message?: string; start?: boolean } }>("/api/onboarding/c
 
   // The CLI records connectors under _data/; a fresh workspace has none yet.
   await fs.mkdir(path.join(WORKSPACE, "_data"), { recursive: true }).catch(() => undefined);
-  const history = await readOnboardingHistory();
+  const history = await readOnboardingHistory(historyFile);
   const { cfg } = await loadCtx();
   const model = chatModel(cfg);
   const turns: ChatTurn[] = message ? [{ role: "user", content: message, ts: new Date().toISOString() }] : [];
   const now = () => new Date().toISOString();
 
   let prompt = message || ONBOARDING_KICKOFF;
+  // The read-tool list comes from a Claude run; make sure there has been one.
+  if (skillName === "context-update" && !claudeConnectors?.tools?.length) await discoverTools();
   // At most one automatic retry when the files fail validation.
   for (let attempt = 0; attempt < 2; attempt++) {
     // The PM left: no further run (completed turns are still saved below).
     if (clientClosed) break;
     // The PM's message is the prompt itself; on the retry it is part of the history.
-    const systemPrompt = await buildOnboardingSystemPrompt(attempt === 0 ? history : [...history, ...turns]);
+    const systemPrompt = await buildOnboardingSystemPrompt(attempt === 0 ? history : [...history, ...turns], skillName);
     const run = await runOnboardingClaude({
       prompt,
       systemPrompt,
@@ -4986,7 +5024,7 @@ fastify.post<{ Body: { message?: string; start?: boolean } }>("/api/onboarding/c
     if (!retry) break;
     prompt =
       `The server could not save the context files: ${errText}. ` +
-      "Fix exactly these problems and emit all four file blocks again, corrected, followed by the closing line. " +
+      "Fix exactly these problems and emit the file blocks again, corrected. " +
       "Do not ask the PM anything. Your previous blocks were:\n\n" +
       blocks.map((b) => `<<<CONTEXT_FILE name="${b.name}">>>\n${b.body}\n<<<END_CONTEXT_FILE>>>`).join("\n\n");
   }
@@ -4995,13 +5033,25 @@ fastify.post<{ Body: { message?: string; start?: boolean } }>("/api/onboarding/c
   // unanswered turn (and two user turns in a row on the next prompt).
   const answered = turns.some((t) => t.role === "assistant");
   try {
-    if (answered || !clientClosed) await appendOnboardingTurns(turns);
+    if (answered || !clientClosed) await appendOnboardingTurns(turns, historyFile);
   } catch (err) {
     send({ type: "error", message: `could not save the conversation: ${(err as Error).message}` });
   }
   if (clientClosed) return;
   send({ type: "done", total_chars: turns.reduce((n, t) => n + (t.role === "assistant" ? t.content.length : 0), 0) });
   reply.raw.end();
+}
+
+fastify.post<{ Body: { message?: string; start?: boolean } }>("/api/onboarding/chat", (req, reply) =>
+  setupChat(req, reply, "onboarding", ONBOARDING_HISTORY_PATH),
+);
+fastify.post<{ Body: { message?: string } }>("/api/context-chat/chat", (req, reply) =>
+  setupChat(req, reply, "context-update", CONTEXT_HISTORY_PATH),
+);
+fastify.get("/api/context-chat/chat-history", () => readOnboardingHistory(CONTEXT_HISTORY_PATH));
+fastify.delete("/api/context-chat/chat-history", async () => {
+  await fs.rm(CONTEXT_HISTORY_PATH, { force: true });
+  return { ok: true };
 });
 
 function updateFrontmatterField(text: string, key: string, value: string): string {

@@ -140,7 +140,7 @@ All are optional. A module you do not configure disappears from the menu and Hom
 | Help center | `/feedback-reply` searches the URL you configure | Nothing beyond the URL |
 | Feedback tool | The Feedback page: a searchable local copy of your feedback, filters, themes, a map and a chat. Lapis only reads from the tool | The tool connected to Claude Code, and `integrations.feedback` in `lapis.yml` (below) |
 
-The Feedback page stays empty, and says so, until a tool is named:
+You do not edit any file for this: on the **Context** page press **Set up** and tell Claude in the chat. The Feedback page stays empty, and says so, until a tool is named. This is what Claude writes to `lapis.yml`:
 
 ```yaml
 integrations:
@@ -154,7 +154,7 @@ integrations:
 
 ### Meeting transcripts
 
-Before a transcript reaches Claude, a local script removes secrets and card numbers. To remove more, or to stop certain transcripts altogether, add to `lapis.yml`:
+Before a transcript reaches Claude, a local script removes secrets and card numbers. To remove more, or to stop certain transcripts altogether, ask Claude on the Context page, which writes:
 
 ```yaml
 redaction:

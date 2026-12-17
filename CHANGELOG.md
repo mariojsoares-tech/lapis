@@ -9,6 +9,7 @@ Lapis 2: a new look and several new things to do in it.
 
 ### New
 - Feedback page: search, filters, themes, a map and a chat over your feedback. It reads from the feedback tool you name in `lapis.yml` and never writes to it. Without one, the page says so.
+- Context page: a readable summary of what Claude knows and which tools are set up. You change it by telling Claude; no files to edit.
 - Attach files (PDF, images, text, Word) to a chat.
 - `/epic-writer` and `/story-writer`.
 - Plan roadmap: a chat across all opportunities that drafts Now / Next / Later.

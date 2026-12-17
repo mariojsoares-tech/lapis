@@ -49,11 +49,13 @@ export const DEFAULT_CONFIG: LapisConfig = {
 
 // The Feedback page only reads. A whole-server entry ("mcp__acme") or a tool
 // whose name says it changes something is refused.
+const READ_VERBS = /(^|[_-])(fetch|find|get|list|query|read|search)([_-]|$)/i;
 const WRITE_VERBS = /(^|[_-])(add|archive|assign|comment|create|delete|edit|link|merge|move|post|push|put|remove|send|set|unlink|update|upload|write)([_-]|$)/i;
 export function isReadOnlyTool(name: string): boolean {
   const m = /^mcp__[A-Za-z0-9_-]+?__([A-Za-z0-9_-]+)$/.exec(name);
   if (!m) return false;
-  return !WRITE_VERBS.test(m[1].replace(/([a-z])([A-Z])/g, "$1_$2"));
+  const name_ = m[1].replace(/([a-z])([A-Z])/g, "$1_$2");
+  return READ_VERBS.test(name_) && !WRITE_VERBS.test(name_);
 }
 
 const ID_RE = /^[a-z0-9][a-z0-9-]{0,30}$/;
