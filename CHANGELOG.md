@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.2 (2026-12-17)
+
+- The automatic tests on GitHub now run on Intel Macs, because the Apple-chip ones were not picking them up. Nothing changes in the app.
+
 ## 2.0.1 (2026-12-17)
 
 - A skill reply that is cut off or incomplete now says what happened. Nothing is saved, and the text stays in the chat.

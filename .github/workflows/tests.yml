@@ -10,8 +10,9 @@ permissions:
 
 jobs:
   test:
-    # Lapis is a macOS product, so it is tested there.
-    runs-on: macos-latest
+    # Lapis is a macOS product, so it is tested there. Intel, because GitHub's
+    # Apple-chip runners were not picking the job up.
+    runs-on: macos-15-intel
     timeout-minutes: 15
     defaults:
       run:
