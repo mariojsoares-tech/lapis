@@ -90,6 +90,22 @@ export const SLASH_COMMANDS: SlashCommand[] = [
     phase: "development",
   },
   {
+    name: "epic-writer",
+    label: "Write the epic text",
+    args: "[notes]",
+    description:
+      "Write the text to paste into the epic: Why, Assumptions, Hypothesis, Success Criteria, Additional Information.",
+    phase: "development",
+  },
+  {
+    name: "story-writer",
+    label: "Write the user stories",
+    args: "<figma-link>",
+    description:
+      "Start a discussion about the user stories for a ready-for-dev Figma design. On your OK, Claude writes one card per story: Why, Acceptance Criteria, Telemetrics.",
+    phase: "development",
+  },
+  {
     name: "measure",
     label: "Plan how to measure",
     args: "",
@@ -122,6 +138,13 @@ export const SLASH_COMMANDS: SlashCommand[] = [
     label: "End the brainstorm",
     args: "",
     description: "End the current brainstorm session.",
+    phase: null,
+  },
+  {
+    name: "roadmap",
+    label: "Draft Now / Next / Later",
+    args: "[guidance]",
+    description: "Draft a Now / Next / Later roadmap doc across all opportunities.",
     phase: null,
   },
   {

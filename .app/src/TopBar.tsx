@@ -5,21 +5,28 @@ import { useProfile, type Profile } from "./profile";
 // App-wide menu bar plus the Cmd+K search that jumps to any page,
 // opportunity, meeting or task.
 
-type Section = { to: string; label: string };
+// `short` and `icon` are for the phone-width bottom bar (see .bottomnav).
+type Section = { to: string; label: string; short: string; icon: string };
+
+const SECTIONS: Section[] = [
+  { to: "/product", label: "Product", short: "Product", icon: "M4 5h16v4H4zM4 11h10v4H4zM4 17h13v2H4z" },
+  { to: "/feedback", label: "Feedback", short: "Feedback", icon: "M4 5h16v11H9l-5 4z" },
+  { to: "/meetings", label: "Meetings", short: "Meetings", icon: "M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" },
+  { to: "/tasks", label: "Tasks", short: "Tasks", icon: "M4 6.5l1.8 1.8L9 5M4 12.5l1.8 1.8L9 11M4 18.5l1.8 1.8L9 17M12 7h8M12 13h8M12 19h8" },
+  { to: "/analytics", label: "Analytics", short: "Analytics", icon: "M4 20V10M10 20V4M16 20v-7M21 20H3" },
+  { to: "/competitor-watch", label: "Competitor watch", short: "Rivals", icon: "M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z" },
+  { to: "/context", label: "Context", short: "Context", icon: "M6 3h9l4 4v14H6zM9 11h7M9 15h7" },
+];
 
 // Analytics and Competitor watch only appear once configured in lapis.yml.
 function sectionsFor(profile: Profile | null): Section[] {
-  return [
-    { to: "/product", label: "Product" },
-    { to: "/meetings", label: "Meetings" },
-    { to: "/tasks", label: "Tasks" },
-    ...(profile?.modules.analytics ? [{ to: "/analytics", label: "Analytics" }] : []),
-    ...(profile?.modules.competitorWatch
-      ? [{ to: "/competitor-watch", label: "Competitor watch" }]
-      : []),
-    { to: "/context", label: "Context" },
-  ];
+  return SECTIONS.filter((s) => {
+    if (s.to === "/analytics") return Boolean(profile?.modules.analytics);
+    if (s.to === "/competitor-watch") return Boolean(profile?.modules.competitorWatch);
+    return true;
+  });
 }
+
 
 type SearchItem = {
   key: string;
@@ -235,6 +242,20 @@ export function TopBar() {
           <kbd>{isMac ? "⌘K" : "Ctrl K"}</kbd>
         </button>
       </header>
+      <nav className="bottomnav" aria-label="Sections">
+        {sections.map((s) => (
+          <NavLink
+            key={s.to}
+            to={s.to}
+            className={({ isActive }) => `bottomnav-link${isActive ? " active" : ""}`}
+          >
+            <svg viewBox="0 0 24 24" width={22} height={22} aria-hidden="true">
+              <path d={s.icon} />
+            </svg>
+            {s.short}
+          </NavLink>
+        ))}
+      </nav>
       {searchOpen ? <SearchPalette sections={sections} onClose={() => setSearchOpen(false)} /> : null}
     </>
   );

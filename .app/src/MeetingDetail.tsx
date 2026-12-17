@@ -9,6 +9,63 @@ type DetailData = {
   logged_decisions?: string[];
 };
 
+// Markdown notes for the Export download. Empty parts are left out.
+// `dueByTask` maps a linked task id to its due date (YYYY-MM-DD).
+export function meetingToMarkdown(
+  m: Meeting,
+  dueByTask: Record<string, string> = {},
+): string {
+  const meta = [`**Date:** ${m.date.slice(0, 10)}`];
+  if (m.participants.length > 0) {
+    meta.push(`**Participants:** ${m.participants.join(", ")}`);
+  }
+  // Two trailing spaces keep Date and Participants on separate lines.
+  const parts: string[] = [`# ${m.title}`, meta.join("  \n")];
+  const summary = (m.summary ?? "").trim();
+  if (summary) parts.push(`## Summary\n\n${summary}`);
+  if (m.decisions.length > 0) {
+    parts.push(`## Decisions\n\n${m.decisions.map((d, i) => `${i + 1}. ${d}`).join("\n")}`);
+  }
+  if (m.next_steps.length > 0) {
+    const lines = m.next_steps.map((s) => {
+      const owner = s.owner ? `**${s.owner}** — ` : "";
+      const due = s.task_id ? dueByTask[s.task_id] : undefined;
+      return `- [${s.done ? "x" : " "}] ${owner}${s.text}${due ? ` (due ${due})` : ""}`;
+    });
+    parts.push(`## Next steps\n\n${lines.join("\n")}`);
+  }
+  return parts.join("\n\n") + "\n";
+}
+
+// Download the meeting's notes as `<meeting id>.md`. Re-reads the meeting so
+// the file reflects the latest saved notes.
+export async function downloadMeetingMarkdown(id: string): Promise<void> {
+  const { meeting } = (await (
+    await fetch(`/api/meetings/${encodeURIComponent(id)}`)
+  ).json()) as DetailData;
+  // Due dates live on the tasks linked to next steps, not in the meeting file.
+  const dueByTask: Record<string, string> = {};
+  if (meeting.next_steps.some((s) => s.task_id)) {
+    try {
+      const r = (await (await fetch("/api/tasks")).json()) as {
+        tasks: { id: string; due_by: string | null }[];
+      };
+      for (const t of r.tasks) if (t.due_by) dueByTask[t.id] = t.due_by;
+    } catch {
+      // export without due dates
+    }
+  }
+  const blob = new Blob([meetingToMarkdown(meeting, dueByTask)], {
+    type: "text/markdown;charset=utf-8",
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${meeting.id}.md`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 export function MeetingDetail({ meeting }: { meeting: Meeting }) {
   const [data, setData] = useState<DetailData | null>(null);
   const [transcriptOpen, setTranscriptOpen] = useState(false);
@@ -284,6 +341,12 @@ export function MeetingDetail({ meeting }: { meeting: Meeting }) {
 
       {data.meeting.transcript_present ? (
         <section className="meeting-detail-section">
+          {data.meeting.policy_redacted && data.meeting.policy_redacted.length > 0 ? (
+            <p className="meeting-detail-policy-note">
+              Policy script applied: {data.meeting.policy_redacted.join(", ")} removed from the
+              transcript before Claude read it.
+            </p>
+          ) : null}
           <button
             type="button"
             className="meeting-detail-transcript-toggle"

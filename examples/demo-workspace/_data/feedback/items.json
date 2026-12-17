@@ -1,0 +1,402 @@
+{
+  "synced": "2026-11-29T08:00:00.000Z",
+  "demo": true,
+  "items": {
+    "FB-212": {
+      "id": "FB-212",
+      "title": "Swaps happen in WhatsApp and the schedule is wrong by Friday",
+      "text": "Staff agree swaps in a group chat, the site manager forgets to update Tandem, and the published schedule no longer matches who turns up.",
+      "status": "Planned",
+      "created": "2026-11-12",
+      "updated": "2026-11-12",
+      "segments": [
+        "Multi-site"
+      ],
+      "products": [
+        "Mobile App"
+      ],
+      "platforms": [],
+      "category": "",
+      "type": "",
+      "url": "https://tandem.example.com/feedback/FB-212"
+    },
+    "FB-214": {
+      "id": "FB-214",
+      "title": "I cannot see who can cover",
+      "text": "A shift lead has to message five people to find one who is free and trained for the role.",
+      "status": "New",
+      "created": "2026-11-18",
+      "updated": "2026-11-18",
+      "segments": [
+        "Multi-site"
+      ],
+      "products": [
+        "Mobile App"
+      ],
+      "platforms": [],
+      "category": "",
+      "type": "",
+      "url": "https://tandem.example.com/feedback/FB-214"
+    },
+    "FB-217": {
+      "id": "FB-217",
+      "title": "Franchise owners need a record of who swapped",
+      "text": "When a shift is disputed there is no record of who asked, who accepted and who approved.",
+      "status": "New",
+      "created": "2026-11-23",
+      "updated": "2026-11-23",
+      "segments": [
+        "Franchise"
+      ],
+      "products": [
+        "Web App"
+      ],
+      "platforms": [],
+      "category": "",
+      "type": "",
+      "url": "https://tandem.example.com/feedback/FB-217"
+    },
+    "FB-198": {
+      "id": "FB-198",
+      "title": "Approve time off from my phone",
+      "text": "Managers are on the floor all day and only open a laptop in the evening, so requests wait.",
+      "status": "Planned",
+      "created": "2026-10-20",
+      "updated": "2026-10-20",
+      "segments": [
+        "Multi-site"
+      ],
+      "products": [
+        "Mobile App"
+      ],
+      "platforms": [],
+      "category": "",
+      "type": "",
+      "url": "https://tandem.example.com/feedback/FB-198"
+    },
+    "FB-201": {
+      "id": "FB-201",
+      "title": "Approval notification does nothing when I tap it",
+      "text": "The notification opens the home screen, not the request.",
+      "status": "Under review",
+      "created": "2026-10-28",
+      "updated": "2026-10-28",
+      "segments": [
+        "Single-site"
+      ],
+      "products": [
+        "Mobile App"
+      ],
+      "platforms": [],
+      "category": "",
+      "type": "",
+      "url": "https://tandem.example.com/feedback/FB-201"
+    },
+    "FB-186": {
+      "id": "FB-186",
+      "title": "Approve several requests at once",
+      "text": "Before holidays there are dozens of requests and each one takes three clicks.",
+      "status": "Under review",
+      "created": "2026-09-16",
+      "updated": "2026-09-16",
+      "segments": [
+        "Franchise"
+      ],
+      "products": [
+        "Web App"
+      ],
+      "platforms": [],
+      "category": "",
+      "type": "",
+      "url": "https://tandem.example.com/feedback/FB-186"
+    },
+    "FB-150": {
+      "id": "FB-150",
+      "title": "Export hours to our payroll system",
+      "text": "Hours are typed into payroll by hand every two weeks.",
+      "status": "Released",
+      "created": "2026-06-23",
+      "updated": "2026-06-23",
+      "segments": [
+        "Multi-site"
+      ],
+      "products": [
+        "Integrations"
+      ],
+      "platforms": [],
+      "category": "",
+      "type": "",
+      "url": "https://tandem.example.com/feedback/FB-150"
+    },
+    "FB-176": {
+      "id": "FB-176",
+      "title": "Export needs our cost centre codes",
+      "text": "The export has no cost centre column, so the accountant adds it by hand.",
+      "status": "New",
+      "created": "2026-08-27",
+      "updated": "2026-08-27",
+      "segments": [
+        "Franchise"
+      ],
+      "products": [
+        "Integrations"
+      ],
+      "platforms": [],
+      "category": "",
+      "type": "",
+      "url": "https://tandem.example.com/feedback/FB-176"
+    },
+    "FB-209": {
+      "id": "FB-209",
+      "title": "Tell me which rows failed the export",
+      "text": "The export stops with a generic error and nobody knows which employee caused it.",
+      "status": "New",
+      "created": "2026-11-09",
+      "updated": "2026-11-09",
+      "segments": [
+        "Multi-site"
+      ],
+      "products": [
+        "Integrations"
+      ],
+      "platforms": [],
+      "category": "",
+      "type": "",
+      "url": "https://tandem.example.com/feedback/FB-209"
+    },
+    "FB-160": {
+      "id": "FB-160",
+      "title": "Run payroll inside Tandem",
+      "text": "A small cafe would like to pay staff without a second tool.",
+      "status": "Not planned",
+      "created": "2026-07-23",
+      "updated": "2026-07-23",
+      "segments": [
+        "Single-site"
+      ],
+      "products": [
+        "Integrations"
+      ],
+      "platforms": [],
+      "category": "",
+      "type": "",
+      "url": "https://tandem.example.com/feedback/FB-160"
+    },
+    "FB-205": {
+      "id": "FB-205",
+      "title": "Copy last week's schedule",
+      "text": "Most weeks are the same, but each one is built from empty.",
+      "status": "New",
+      "created": "2026-11-03",
+      "updated": "2026-11-03",
+      "segments": [
+        "Single-site"
+      ],
+      "products": [
+        "Web App"
+      ],
+      "platforms": [],
+      "category": "",
+      "type": "",
+      "url": "https://tandem.example.com/feedback/FB-205"
+    },
+    "FB-193": {
+      "id": "FB-193",
+      "title": "Schedule templates per site",
+      "text": "Each site has its own pattern and managers rebuild it every week.",
+      "status": "Under review",
+      "created": "2026-10-09",
+      "updated": "2026-10-09",
+      "segments": [
+        "Multi-site"
+      ],
+      "products": [
+        "Web App"
+      ],
+      "platforms": [],
+      "category": "",
+      "type": "",
+      "url": "https://tandem.example.com/feedback/FB-193"
+    },
+    "FB-211": {
+      "id": "FB-211",
+      "title": "See all sites on one screen",
+      "text": "An area manager opens four tabs to check whether every shift is filled.",
+      "status": "New",
+      "created": "2026-11-11",
+      "updated": "2026-11-11",
+      "segments": [
+        "Multi-site"
+      ],
+      "products": [
+        "Web App"
+      ],
+      "platforms": [],
+      "category": "",
+      "type": "",
+      "url": "https://tandem.example.com/feedback/FB-211"
+    },
+    "FB-182": {
+      "id": "FB-182",
+      "title": "Lend staff between sites",
+      "text": "A barista trained at one site cannot be scheduled at another.",
+      "status": "New",
+      "created": "2026-09-03",
+      "updated": "2026-09-03",
+      "segments": [
+        "Franchise"
+      ],
+      "products": [
+        "Web App"
+      ],
+      "platforms": [],
+      "category": "",
+      "type": "",
+      "url": "https://tandem.example.com/feedback/FB-182"
+    },
+    "FB-207": {
+      "id": "FB-207",
+      "title": "Staff should set their own availability",
+      "text": "Availability arrives on paper notes and gets lost.",
+      "status": "New",
+      "created": "2026-11-06",
+      "updated": "2026-11-06",
+      "segments": [
+        "Single-site"
+      ],
+      "products": [
+        "Mobile App"
+      ],
+      "platforms": [],
+      "category": "",
+      "type": "",
+      "url": "https://tandem.example.com/feedback/FB-207"
+    },
+    "FB-171": {
+      "id": "FB-171",
+      "title": "Block dates I cannot work",
+      "text": "Students want to mark exam weeks months ahead.",
+      "status": "Under review",
+      "created": "2026-08-12",
+      "updated": "2026-08-12",
+      "segments": [
+        "Multi-site"
+      ],
+      "products": [
+        "Mobile App"
+      ],
+      "platforms": [],
+      "category": "",
+      "type": "",
+      "url": "https://tandem.example.com/feedback/FB-171"
+    },
+    "FB-216": {
+      "id": "FB-216",
+      "title": "Remind me the day before my shift",
+      "text": "People miss early shifts after a schedule change.",
+      "status": "New",
+      "created": "2026-11-21",
+      "updated": "2026-11-21",
+      "segments": [
+        "Single-site"
+      ],
+      "products": [
+        "Mobile App"
+      ],
+      "platforms": [],
+      "category": "",
+      "type": "",
+      "url": "https://tandem.example.com/feedback/FB-216"
+    },
+    "FB-190": {
+      "id": "FB-190",
+      "title": "Too many notifications",
+      "text": "Every small edit to the schedule sends a push to the whole team.",
+      "status": "New",
+      "created": "2026-10-01",
+      "updated": "2026-10-01",
+      "segments": [
+        "Multi-site"
+      ],
+      "products": [
+        "Mobile App"
+      ],
+      "platforms": [],
+      "category": "",
+      "type": "",
+      "url": "https://tandem.example.com/feedback/FB-190"
+    },
+    "FB-145": {
+      "id": "FB-145",
+      "title": "Show the weather next to each day",
+      "text": "Useful for deciding how many people the terrace needs.",
+      "status": "Not planned",
+      "created": "2026-05-24",
+      "updated": "2026-05-24",
+      "segments": [
+        "Franchise"
+      ],
+      "products": [
+        "Integrations"
+      ],
+      "platforms": [],
+      "category": "",
+      "type": "",
+      "url": "https://tandem.example.com/feedback/FB-145"
+    },
+    "FB-130": {
+      "id": "FB-130",
+      "title": "Print the weekly schedule",
+      "text": "The break room still has a wall.",
+      "status": "Released",
+      "created": "2025-10-26",
+      "updated": "2025-10-26",
+      "segments": [
+        "Single-site"
+      ],
+      "products": [
+        "Web App"
+      ],
+      "platforms": [],
+      "category": "",
+      "type": "",
+      "url": "https://tandem.example.com/feedback/FB-130"
+    },
+    "FB-120": {
+      "id": "FB-120",
+      "title": "Notify staff when the schedule is published",
+      "text": "People kept asking if next week was up.",
+      "status": "Released",
+      "created": "2025-09-26",
+      "updated": "2025-09-26",
+      "segments": [
+        "Multi-site"
+      ],
+      "products": [
+        "Mobile App"
+      ],
+      "platforms": [],
+      "category": "",
+      "type": "",
+      "url": "https://tandem.example.com/feedback/FB-120"
+    },
+    "FB-115": {
+      "id": "FB-115",
+      "title": "Send hours to the accountant automatically",
+      "text": "A monthly email with the file would save a reminder.",
+      "status": "New",
+      "created": "2025-09-01",
+      "updated": "2025-09-01",
+      "segments": [
+        "Franchise"
+      ],
+      "products": [
+        "Integrations"
+      ],
+      "platforms": [],
+      "category": "",
+      "type": "",
+      "url": "https://tandem.example.com/feedback/FB-115"
+    }
+  }
+}

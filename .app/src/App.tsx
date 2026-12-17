@@ -12,6 +12,7 @@ import { AnalyticsView } from "./AnalyticsView";
 import { ClaudeStatusBanner } from "./ClaudeStatus";
 import { WelcomeView } from "./WelcomeView";
 import { ContextView } from "./ContextView";
+import { FeedbackView } from "./FeedbackView";
 
 export function App() {
   // Present mode is full-screen; everything else gets the menu bar.
@@ -43,6 +44,7 @@ export function App() {
       <Route path="/product" element={<OpportunitiesView />} />
       <Route path="/product/:slug/present" element={<PresentView />} />
       <Route path="/product/:slug" element={<ProductView />} />
+      <Route path="/feedback" element={<FeedbackView />} />
       <Route path="/meetings" element={<MeetingsView />} />
       <Route path="/meetings/:id" element={<MeetingsView />} />
       <Route path="/tasks" element={<TasksView />} />

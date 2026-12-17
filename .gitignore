@@ -23,6 +23,9 @@
 # Build output and OS/runtime noise.
 .app/node_modules/
 .app/dist/
+.app/release/
+.app/electron/build/
+.app/electron/icon.icns
 .DS_Store
 *.log
 *.pid

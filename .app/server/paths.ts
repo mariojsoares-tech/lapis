@@ -6,7 +6,11 @@ import { fileURLToPath } from "node:url";
 // App assets (skills, templates, scripts) live under APP_ROOT, the parent of
 // `.app/`. User content (opportunities, meetings, tasks, data, config) lives
 // in WORKSPACE, which can be anywhere.
-export const APP_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+// The Mac app runs a bundled copy of the server from inside Lapis.app, so it
+// says where the app folder is.
+export const APP_ROOT = process.env.LAPIS_APP_ROOT
+  ? path.resolve(process.env.LAPIS_APP_ROOT)
+  : path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 // Default: ~/Lapis, so replacing the app folder never touches the user's work.
 // If the app itself sits there (macOS ignores case), use a sibling folder.
 export function resolveWorkspace(env: NodeJS.ProcessEnv, appRoot: string, home: string): string {

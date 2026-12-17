@@ -12,6 +12,10 @@ integrations:
   roadmap:
     kind: productboard
     base_url: "https://tandem.example.com/roadmap"
+  feedback:
+    tool: Productboard
+    mcp_tools: [mcp__productboard__list_notes, mcp__productboard__get_note]
+    instructions: "All notes in the Tandem feedback inbox."
   analytics:
     tool: PostHog
     dashboards:

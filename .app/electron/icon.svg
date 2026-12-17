@@ -1,0 +1,10 @@
+<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <!-- Mac app icon: the Lapis pencil (public/favicon.svg) on a Moon White tile.
+       Tile follows the macOS icon grid: 824px square centred in 1024px. -->
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="#eaf4fc"/>
+  <g transform="translate(512 512) scale(10) translate(-32 -32) rotate(45 32 32)">
+    <path d="M24 13 V11 Q24 4 32 4 Q40 4 40 11 V13 Z" fill="#f09199"/>
+    <rect x="24" y="16" width="16" height="26" rx="1.5" fill="#1e50a2"/>
+    <path d="M24 45 H40 L33.6 56.4 Q32 59 30.4 56.4 Z" fill="#8fb0e6"/>
+  </g>
+</svg>

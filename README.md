@@ -7,7 +7,7 @@ A local workspace for product managers: one folder per product opportunity, from
 | | |
 |---|---|
 | ![An opportunity](docs/screenshots/opportunity.png) | ![Onboarding](docs/screenshots/onboarding.png) |
-| ![Present mode](docs/screenshots/present.png) | |
+| ![Present mode](docs/screenshots/present.png) | ![Feedback](docs/screenshots/feedback.png) |
 
 **Who it is for:** product managers who use a Mac and already have, or are willing to set up, Claude Code and a Claude plan. Lapis is built and tested on macOS only: the launcher uses Terminal and macOS tools, and Windows and Linux are not supported yet.
 
@@ -115,6 +115,9 @@ Type `/` in the chat to see them, or use the suggested buttons the lifecycle sho
 | `/llm-council` | Five advisors review a high-stakes question; a chairman returns a verdict with required revisions |
 | `/roadmap-item-writer` | Turns an opportunity into a roadmap item |
 | `/design-task-writer` | Writes a design task for your tracker |
+| `/epic-writer` | Writes the description of a development epic from the opportunity folder |
+| `/story-writer` | Reads a Figma design (needs the Figma connector) and proposes user stories, then writes one card per story |
+| `/roadmap` | In the roadmap chat: drafts a Now / Next / Later document across all opportunities |
 | `/business-case` | Assembles a business case from everything in the opportunity folder |
 | `/measure` | Measurement plan for a shipped opportunity |
 | `/feedback-reply` | Drafts a reply to user feedback, always behind a DRAFT banner |
@@ -135,6 +138,35 @@ All are optional. A module you do not configure disappears from the menu and Hom
 | Analytics | Renders dashboard snapshots (`_data/analytics/<slug>.json`). "Refresh now" has Claude read the dashboard and rewrite the snapshot | Your analytics tool connected to Claude Code through MCP. Lapis finds the connector by matching its name against `tool` in `lapis.yml`; set `mcp_tools` only to override that list. See [docs/analytics-snapshot.md](docs/analytics-snapshot.md) and `_bin/refresh-analytics.sh` |
 | Competitor watch | Weekly digest per domain. You run the first refresh by hand; after that it refreshes weekly while the server is running, and on demand | Only the CLI's own `WebSearch` and `WebFetch`. No connector |
 | Help center | `/feedback-reply` searches the URL you configure | Nothing beyond the URL |
+| Feedback tool | The Feedback page: a searchable local copy of your feedback, filters, themes, a map and a chat. Lapis only reads from the tool | The tool connected to Claude Code, and `integrations.feedback` in `lapis.yml` (below) |
+
+The Feedback page stays empty, and says so, until a tool is named:
+
+```yaml
+integrations:
+  feedback:
+    tool: Acme Feedback
+    mcp_tools:            # only tools that read; anything that writes is refused
+      - mcp__acme__list_items
+      - mcp__acme__get_item
+    instructions: All items in the "Product feedback" board
+```
+
+### Meeting transcripts
+
+Before a transcript reaches Claude, a local script removes secrets and card numbers. To remove more, or to stop certain transcripts altogether, add to `lapis.yml`:
+
+```yaml
+redaction:
+  sensitive_topics: true          # salary, health, pricing, legal, amounts and similar
+  blocked_terms: [Project Falcon] # a transcript that mentions one is not sent
+```
+
+It is keyword based and will miss things, so it does not replace reading what you paste. It needs `python3`.
+
+## Mac app (optional)
+
+From `.app/`, `npm run app:install` builds `Lapis.app` and puts it in Applications. The first build downloads about 100 MB of build tools. The app is a snapshot of the code, so build again after an update; your work stays in the workspace.
 
 ## Data handling
 
@@ -145,7 +177,8 @@ What stays, what leaves, and what to check before you use real work data.
 | **Stored on your machine** | Everything you create: opportunities, meetings, transcripts, tasks, chat history, your context files and generated data. All of it is plain files in `~/Lapis`. |
 | **Sent to Anthropic** | The text of each chat turn and skill run, plus the context blocks Lapis adds (the contents of your `_context/` files and, for most skills, the cards in the active opportunity). It goes through your own Claude Code login and falls under that plan's terms. |
 | **Sent elsewhere** | Only what a skill asks Claude Code to fetch: web pages for `/market-research` and competitor watch, and your analytics tool when you connect one. Lapis itself makes no network calls and has no telemetry. |
-| **Not provided** | Backup, sync, sharing or multi-user access. Back up `~/Lapis` yourself. "Share as page" (experimental) publishes the chosen card to claude.ai. |
+| **Backup** | Off by default. Set `backup_dir` in the workspace's `_config.yml` to a folder outside the workspace and Lapis zips the workspace there once a day, keeping the last 14. |
+| **Not provided** | Sync, sharing or multi-user access. "Share as page" (experimental) publishes the chosen card to claude.ai. |
 
 **Before using Lapis with customer or company data, check with your employer:**
 

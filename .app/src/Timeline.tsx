@@ -34,6 +34,13 @@ export type TimelineItem = {
 // Card types that can be shared as a Claude artifact page from the ⋯ menu.
 const SHAREABLE_TYPES = new Set(["research", "council", "positioning", "measurement"]);
 
+// A story card's text for the ticket description: everything above the
+// "Open questions" section, which is for the PM only.
+function storyTextForTicket(body: string): string {
+  const cut = body.search(/^#{1,3}\s*Open questions/im);
+  return (cut >= 0 ? body.slice(0, cut) : body).trim().replaceAll("**", "");
+}
+
 // Which external tool a card links to, by card type.
 function linkProviderForType(type: string, roadmapLabel: string): string {
   if (type === "opportunity" || type === "roadmap-item" || type === "feedback") {
@@ -189,6 +196,7 @@ const TYPE_LABELS: Record<string, string> = {
   "design-task": "design task",
   "impl-task": "impl task",
   epic: "epic",
+  story: "user story",
   "roadmap-item": "roadmap item",
   measurement: "measurement",
   spec: "spec",
@@ -416,6 +424,13 @@ export function Timeline({
   const sectionRefs = useRef<Map<string, HTMLElement>>(new Map());
   const sectionsScrollRef = useRef<HTMLDivElement | null>(null);
   const [menuPath, setMenuPath] = useState<string | null>(null);
+  // Which story copy button was just used, to show "Copied" for a moment.
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const copyStory = (key: string, text: string) => {
+    void navigator.clipboard.writeText(text);
+    setCopiedKey(key);
+    window.setTimeout(() => setCopiedKey((k) => (k === key ? null : k)), 1500);
+  };
   const [editingPath, setEditingPath] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState("");
   const [editBody, setEditBody] = useState("");
@@ -428,7 +443,6 @@ export function Timeline({
   // the server (1–3 min); we poll share-status until it settles.
   const [shareRunning, setShareRunning] = useState<Set<string>>(new Set());
   const [shareErrors, setShareErrors] = useState<Record<string, string>>({});
-
   const load = useCallback(async (s: string) => {
     try {
       const res = await fetch(`/api/opportunities/${encodeURIComponent(s)}/timeline`);
@@ -763,7 +777,7 @@ export function Timeline({
         title={locked ? status?.block_reason ?? "Locked" : node.label}
       >
         <span className="pipeline-dot" aria-hidden="true">
-          {locked ? <span className="pipeline-lock">🔒</span> : null}
+          {locked ? <span className="icon pipeline-lock">lock</span> : null}
         </span>
         <span className="pipeline-label">{node.label}</span>
         {count > 0 ? <span className="pipeline-count">{count}</span> : null}
@@ -1146,6 +1160,32 @@ export function Timeline({
                       ↗
                     </a>
                   ) : null}
+                  {it.type === "story" ? (
+                    <>
+                      <button
+                        type="button"
+                        className="card-copy-pill"
+                        title="Copy the story title"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          copyStory(it.path + "#title", it.title);
+                        }}
+                      >
+                        {copiedKey === it.path + "#title" ? "Copied" : "Copy title"}
+                      </button>
+                      <button
+                        type="button"
+                        className="card-copy-pill"
+                        title="Copy Why, Acceptance Criteria and Telemetrics for the ticket description. Open questions stay in Lapis."
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          copyStory(it.path, storyTextForTicket(it.body));
+                        }}
+                      >
+                        {copiedKey === it.path ? "Copied" : "Copy for Jira"}
+                      </button>
+                    </>
+                  ) : null}
                   {isJira ? null : (
                     <>
                       {it.revised ? (
@@ -1205,7 +1245,10 @@ export function Timeline({
                           <button
                             type="button"
                             onClick={() => {
-                              void navigator.clipboard.writeText(it.body.trim());
+                              // Many tools paste Markdown bold markers literally, so drop them.
+                              void navigator.clipboard.writeText(
+                                it.body.trim().replaceAll("**", ""),
+                              );
                               setMenuPath(null);
                             }}
                             title="Copy the card's full text, ready to paste (e.g. into your roadmap tool)"

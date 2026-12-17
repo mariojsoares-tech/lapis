@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { NewOpportunityForm } from "./NewOpportunityForm";
+import { Chat, ClaudeMark } from "./Chat";
 import {
   priorityScore,
   iceTier,
@@ -17,7 +18,33 @@ type Opportunity = {
   ice?: IceScores | null;
   phase?: string | null;
   phase_label?: string | null;
+  phases_done?: string[];
+  phase_summaries?: Record<string, string>;
+  discussed?: boolean;
 };
+
+// The lifecycle, in order, as shown on each opportunity's page.
+const STAGES: { id: string; label: string }[] = [
+  { id: "feedback", label: "Feedback" },
+  { id: "opportunity", label: "Opportunity" },
+  { id: "research", label: "Research" },
+  { id: "roadmap", label: "Roadmap" },
+  { id: "prototyping", label: "Prototyping" },
+  { id: "design", label: "Design" },
+  { id: "development", label: "Development" },
+  { id: "measurement", label: "Measurement" },
+];
+
+type ViewMode = "cards" | "timeline";
+const VIEW_MODE_KEY = "lapis.opportunities.view";
+
+function readViewMode(): ViewMode {
+  try {
+    return window.localStorage.getItem(VIEW_MODE_KEY) === "timeline" ? "timeline" : "cards";
+  } catch {
+    return "cards";
+  }
+}
 
 function formatRelative(ms: number): string {
   if (!ms) return "no activity";
@@ -61,9 +88,19 @@ export function OpportunitiesView() {
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [newOpen, setNewOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
   const [archived, setArchived] = useState<Opportunity[]>([]);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [sortMode, setSortModeState] = useState<SortMode>(readSortMode);
+  const [viewMode, setViewModeState] = useState<ViewMode>(readViewMode);
+  const setViewMode = (m: ViewMode) => {
+    setViewModeState(m);
+    try {
+      window.localStorage.setItem(VIEW_MODE_KEY, m);
+    } catch {
+      // Remembering the choice is a convenience; the switch still works.
+    }
+  };
   const setSortMode = (m: SortMode) => {
     setSortModeState(m);
     try {
@@ -130,7 +167,7 @@ export function OpportunitiesView() {
     const order =
       products.length > 0
         ? products
-        : ["Passwords", "Browser", "Desktop", "Pass Mobile", "Files Mobile", "Plat Mobile"];
+        : ["Passwords", "Files", "Platform", "Mobile", "Desktop", "Browser"];
     const groups = new Map<string, Opportunity[]>();
     for (const p of order) groups.set(p, []);
     groups.set("No product", []);
@@ -175,35 +212,96 @@ export function OpportunitiesView() {
         className="ovw-card"
         onClick={() => navigate(`/product/${encodeURIComponent(o.slug)}`)}
       >
+        <div className="ovw-card-head">
+        </div>
         <div className="ovw-card-title">
           {rank != null ? <span className="ovw-rank">{rank}</span> : null}
           {o.title ?? o.slug}
         </div>
-        <div className="ovw-card-badges">
-          {o.phase_label ? (
-            <span className="ovw-chip ovw-chip-phase">{o.phase_label}</span>
-          ) : null}
-          {score !== null ? (
-            <span
-              className={`ovw-chip ovw-chip-score phase-ice-tier phase-ice-tier-${iceTier(score).toLowerCase()}`}
-            >
-              {score} · {iceTier(score)}
-            </span>
-          ) : null}
-          {major ? (
-            <span className="ovw-chip ovw-chip-major">Major initiative</span>
-          ) : null}
-        </div>
         <div className="ovw-card-foot">
           <span>
             {rank !== undefined && o.product ? `${o.product} · ` : ""}
+            {o.phase_label ? `${o.phase_label} · ` : ""}
+            {afKey ? <span className="ovw-card-key">{afKey}</span> : null}
+            {afKey ? " · " : ""}
             {formatRelative(o.last_activity)}
           </span>
-          {afKey ? <span className="ovw-card-key">{afKey}</span> : null}
+          {major ? <span className="ovw-major">Major initiative</span> : null}
         </div>
       </button>
     );
   };
+
+  // Timeline: one row per opportunity across the lifecycle stages. A stage is
+  // done when it has content; "now" is the furthest stage with content; an
+  // empty stage before it was skipped.
+  const renderTimeline = (opps: Opportunity[], ranks?: (number | null)[]) => (
+    <div className="ovw-tl" role="table" aria-label="Opportunity stages">
+      <div className="ovw-tl-row ovw-tl-head" role="row">
+        <span role="columnheader" />
+        {STAGES.map((st) => (
+          <span key={st.id} role="columnheader" className="ovw-tl-stage-name">
+            {st.label}
+          </span>
+        ))}
+      </div>
+      {opps.map((o, i) => {
+        const done = new Set(o.phases_done ?? []);
+        const nowIdx = STAGES.findIndex((st) => st.id === o.phase);
+        const rank = ranks?.[i];
+        return (
+          <button
+            key={o.slug}
+            type="button"
+            role="row"
+            className="ovw-tl-row ovw-tl-item"
+            onClick={() => navigate(`/product/${encodeURIComponent(o.slug)}`)}
+          >
+            <span className="ovw-tl-title" role="cell">
+              <span className="ovw-tl-name">
+                {rank != null ? <span className="ovw-rank">{rank}</span> : null}
+                {o.title ?? o.slug}
+              </span>
+              <span className="ovw-tl-sub">
+                {ranks && o.product ? `${o.product} · ` : ""}
+                {o.discussed === false ? "Not started" : formatRelative(o.last_activity)}
+              </span>
+            </span>
+            {STAGES.map((st, idx) => {
+              const state =
+                idx === nowIdx
+                  ? "now"
+                  : done.has(st.id)
+                    ? "done"
+                    : idx < nowIdx
+                      ? "skipped"
+                      : "todo";
+              const summary = o.phase_summaries?.[st.id];
+              const stateText =
+                state === "now"
+                  ? "Current stage"
+                  : state === "done"
+                    ? "Done"
+                    : state === "skipped"
+                      ? "Skipped"
+                      : "Not started";
+              return (
+                <span
+                  key={st.id}
+                  role="cell"
+                  className={`ovw-tl-cell ovw-tl-${state}${idx < nowIdx ? " ovw-tl-reached" : ""}`}
+                  title={`${st.label}: ${stateText}${summary ? `\n${summary}` : ""}`}
+                >
+                  <span className="ovw-tl-dot" />
+                  {state === "now" ? <span className="ovw-tl-now-label">{st.label}</span> : null}
+                </span>
+              );
+            })}
+          </button>
+        );
+      })}
+    </div>
+  );
 
   // One list across products, highest priority first; unscored ones last.
   const ranked = useMemo(
@@ -240,6 +338,14 @@ export function OpportunitiesView() {
             />
             <button
               type="button"
+              className="tasks-claude-btn"
+              onClick={() => setChatOpen(true)}
+            >
+              <ClaudeMark size={18} />
+              Plan roadmap
+            </button>
+            <button
+              type="button"
               className="rail-new ovw-new"
               onClick={() => setNewOpen(true)}
             >
@@ -264,7 +370,35 @@ export function OpportunitiesView() {
               {m === "recent" ? "Product, recent first" : "Priority score"}
             </button>
           ))}
+          <span className="ovw-view-label">View</span>
+          {(["cards", "timeline"] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              aria-pressed={viewMode === m}
+              className={`tasks-groupby-btn${viewMode === m ? " active" : ""}`}
+              onClick={() => setViewMode(m)}
+            >
+              {m === "cards" ? "Cards" : "Timeline"}
+            </button>
+          ))}
         </div>
+
+        {viewMode === "timeline" ? (
+          <div className="ovw-tl-legend" aria-hidden="true">
+            {[
+              ["now", "Current stage"],
+              ["done", "Done"],
+              ["skipped", "Skipped"],
+              ["todo", "Not started"],
+            ].map(([state, label]) => (
+              <span key={state} className={`ovw-tl-legend-item ovw-tl-${state}`}>
+                <span className="ovw-tl-dot" />
+                {label}
+              </span>
+            ))}
+          </div>
+        ) : null}
 
         {newOpen ? (
           <div className="ovw-modal-backdrop" onClick={() => setNewOpen(false)}>
@@ -306,9 +440,16 @@ export function OpportunitiesView() {
           </div>
         ) : sortMode === "priority" ? (
           <section className="ovw-group">
-            <div className="ovw-grid">
-              {ranked.map((o, i) => renderCard(o, scoreOf(o) === null ? null : i + 1))}
-            </div>
+            {viewMode === "timeline" ? (
+              renderTimeline(
+                ranked,
+                ranked.map((o, i) => (scoreOf(o) === null ? null : i + 1)),
+              )
+            ) : (
+              <div className="ovw-grid">
+                {ranked.map((o, i) => renderCard(o, scoreOf(o) === null ? null : i + 1))}
+              </div>
+            )}
           </section>
         ) : (
           Array.from(grouped.entries()).map(([product, opps]) => {
@@ -319,9 +460,13 @@ export function OpportunitiesView() {
                   {product}
                   <span className="ovw-group-count">{opps.length}</span>
                 </h2>
-                <div className="ovw-grid">
-                  {opps.map((o) => renderCard(o))}
-                </div>
+                {viewMode === "timeline" ? (
+                  renderTimeline(opps)
+                ) : (
+                  <div className="ovw-grid">
+                    {opps.map((o) => renderCard(o))}
+                  </div>
+                )}
               </section>
             );
           })
@@ -359,6 +504,25 @@ export function OpportunitiesView() {
           </section>
         ) : null}
       </div>
+      {chatOpen ? (
+        <>
+          <div className="tasks-backdrop" onClick={() => setChatOpen(false)} />
+          <aside className="tasks-drawer tasks-chat-drawer roadmap-chat-drawer pane pane-claude">
+            <div className="pane-header">
+              <span className="pane-header-title chat-header-title">
+                Roadmap with Claude
+              </span>
+              <button
+                type="button"
+                className="tasks-drawer-close tasks-drawer-close-inline"
+                onClick={() => setChatOpen(false)}
+                aria-label="Close chat"
+              >✕</button>
+            </div>
+            <Chat scope={{ kind: "roadmap" }} />
+          </aside>
+        </>
+      ) : null}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useProfile } from "./profile";
-import { HomeAnalyticsPanel, type DashboardData } from "./AnalyticsView";
+import { HomeAnalyticsPanel, NeedsAttentionPanel, type DashboardData } from "./AnalyticsView";
 import { PickUpPanel } from "./PickUpPanel";
 
 type ActivityEvent = {
@@ -170,6 +170,61 @@ function greetingForNow(name: string | null): string {
   return name ? `${part}, ${name}` : part;
 }
 
+type BackupStatus = {
+  dir: string | null;
+  last: string | null;
+  count: number;
+  running: boolean;
+  error: string | null;
+};
+
+// One quiet line at the foot of Home: when the work content was last backed
+// up, and a button to back it up right now.
+function BackupStatusLine() {
+  const [status, setStatus] = useState<BackupStatus | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/backup")
+      .then((r) => r.json())
+      .then(setStatus)
+      .catch(() => undefined);
+  }, []);
+
+  if (!status?.dir) return null;
+
+  const backUpNow = async () => {
+    setBusy(true);
+    try {
+      const r = await fetch("/api/backup", { method: "POST" });
+      setStatus(await r.json());
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const last = status.last
+    ? new Date(status.last).toLocaleString("en-GB", {
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : "never";
+
+  return (
+    <footer className={`home-backup${status.error ? " has-error" : ""}`}>
+      <span>
+        {status.error ? `Backup failed: ${status.error}` : `Last backup: ${last}`}
+      </span>
+      <button type="button" className="home-backup-button" onClick={backUpNow} disabled={busy}>
+        {busy ? "Backing up…" : "Back up now"}
+      </button>
+    </footer>
+  );
+}
+
 export function HomeView() {
   const profile = useProfile();
   const [activity, setActivity] = useState<ActivityEvent[] | null>(null);
@@ -266,8 +321,19 @@ export function HomeView() {
             })}
           </span>
         </header>
-        <TodayPanel />
         <PickUpPanel />
+        <div className={`home-hero${analyticsData ? " has-attention" : ""}`}>
+          <TodayPanel />
+          {analyticsData ? (
+            <NeedsAttentionPanel
+              sections={analyticsData.sections}
+              className="is-home is-embedded"
+              dashboardHref={`/analytics/${encodeURIComponent(analyticsData.dashboard.slug)}`}
+            />
+          ) : null}
+        </div>
+        {analyticsData ? <HomeAnalyticsPanel data={analyticsData} /> : null}
+        <div className="home-logs">
         <section className="home-activity">
           <h2 className="home-activity-title">Recent activity</h2>
           {activity === null ? (
@@ -304,6 +370,8 @@ export function HomeView() {
           ) : null}
         </section>
         {profile?.modules.analytics && analyticsData ? <HomeAnalyticsPanel data={analyticsData} /> : null}
+        </div>
+        <BackupStatusLine />
       </main>
     </div>
   );

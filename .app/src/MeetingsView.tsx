@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Chat } from "./Chat";
-import { MeetingDetail } from "./MeetingDetail";
+import { MobilePaneTabs } from "./MobilePaneTabs";
+import { MeetingDetail, downloadMeetingMarkdown } from "./MeetingDetail";
 
 export type Meeting = {
   id: string;
@@ -13,6 +14,7 @@ export type Meeting = {
   decisions: string[];
   next_steps: { text: string; owner: string | null; done: boolean; task_id: string | null }[];
   transcript_present: boolean;
+  policy_redacted?: string[];
   created: string;
   mtime: number;
   search_text?: string;
@@ -156,6 +158,11 @@ export function MeetingsView() {
   const [search, setSearch] = useState("");
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [calShift, setCalShift] = useState(0);
+  // Phone width shows one pane at a time. Opening a meeting link lands on the
+  // meeting; the Meetings menu item lands on the list.
+  const [mobilePane, setMobilePane] = useState<"list" | "main" | "chat">(
+    routeId ? "main" : "list",
+  );
 
   const selected = meetings?.find((m) => m.id === routeId) ?? null;
 
@@ -195,7 +202,10 @@ export function MeetingsView() {
       key={m.id}
       type="button"
       className={"meeting-row" + (m.id === routeId ? " meeting-row-active" : "")}
-      onClick={() => navigate(`/meetings/${m.id}`)}
+      onClick={() => {
+        navigate(`/meetings/${m.id}`);
+        setMobilePane("main");
+      }}
     >
       <div className="meeting-row-title">{m.title}</div>
       <div className="meeting-row-meta">
@@ -221,7 +231,16 @@ export function MeetingsView() {
   );
 
   return (
-    <div className="app">
+    <div className="app app-meetings" data-mobile-pane={mobilePane}>
+      <MobilePaneTabs
+        tabs={[
+          { id: "list", label: "All meetings" },
+          { id: "main", label: selected ? "Meeting" : "New meeting" },
+          { id: "chat", label: "Claude" },
+        ]}
+        value={mobilePane}
+        onChange={setMobilePane}
+      />
       <aside className="pane meetings-rail">
         <div className="pane-header">
           <span className="pane-header-title">Meetings</span>
@@ -229,6 +248,7 @@ export function MeetingsView() {
             type="button"
             className="rail-new"
             onClick={() => {
+              setMobilePane("chat");
               navigate("/meetings");
               setPendingDraft("/meeting ");
             }}
@@ -297,6 +317,22 @@ export function MeetingsView() {
           <span className="pane-header-title">
             {selected ? selected.title : "New meeting"}
           </span>
+          {selected ? (
+            <div className="pane-header-actions">
+              <button
+                type="button"
+                className="header-button"
+                title="Download the summary, decisions and next steps as Markdown"
+                onClick={() =>
+                  downloadMeetingMarkdown(selected.id).catch((err) =>
+                    window.alert(`Export failed: ${(err as Error).message}`),
+                  )
+                }
+              >
+                Export ↓
+              </button>
+            </div>
+          ) : null}
         </div>
         {selected ? (
           <MeetingDetail meeting={selected} />

@@ -1,7 +1,22 @@
 # Changelog
 
-## Unreleased
+## 2.0.0 (2026-12-17)
 
+Lapis 2: a new look and several new things to do in it.
+
+### New look
+- Sidebar navigation (a bottom bar on phones), rounded tonal cards, larger headings and a new pencil icon.
+
+### New
+- Feedback page: search, filters, themes, a map and a chat over your feedback. It reads from the feedback tool you name in `lapis.yml` and never writes to it. Without one, the page says so.
+- Attach files (PDF, images, text, Word) to a chat.
+- `/epic-writer` and `/story-writer`.
+- Plan roadmap: a chat across all opportunities that drafts Now / Next / Later.
+- Meeting transcripts are checked for secrets and card numbers before they reach Claude, with optional stricter rules.
+- Optional daily backup of the workspace.
+- Optional Mac app (`npm run app:install`).
+
+### Also
 - New `CONTRIBUTING.md` and issue templates (bug report, idea), and a private route for security reports.
 
 ## 0.2.1 (2026-12-11)

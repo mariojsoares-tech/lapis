@@ -18,15 +18,22 @@ export type ChatScope =
   | { kind: "meeting"; id: string }
   | { kind: "meetings-inbox" }
   | { kind: "tasks-inbox" }
-  | { kind: "onboarding" };
+  | { kind: "onboarding" }
+  | { kind: "roadmap" }
+  | { kind: "feedback" };
 
 function chatApiBase(scope: ChatScope): string {
   if (scope.kind === "opportunity") return `/api/opportunities/${encodeURIComponent(scope.slug)}`;
   if (scope.kind === "meeting") return `/api/meetings/${encodeURIComponent(scope.id)}`;
   if (scope.kind === "tasks-inbox") return `/api/tasks-inbox`;
   if (scope.kind === "onboarding") return `/api/onboarding`;
+  if (scope.kind === "roadmap") return `/api/roadmap`;
+  if (scope.kind === "feedback") return `/api/feedback`;
   return `/api/meetings-inbox`;
 }
+
+// The roadmap chat only understands these; /roadmap only works there.
+const ROADMAP_COMMANDS = ["roadmap", "brainstorm", "brainstorm-end"];
 
 function parseSlashPrefix(draft: string): string | null {
   if (!draft.startsWith("/")) return null;
@@ -174,7 +181,82 @@ function cardHref(file: string): string {
   return `/product/${encodeURIComponent(parts[0])}`;
 }
 
+// A /roadmap reply starts with this marker, naming the saved Markdown file.
+const ROADMAP_DOC_RE = /^\[\[roadmap-doc:([^\]]+)\]\]\s*/;
+
+function RoadmapDocActions({ file, markdown }: { file: string; markdown: string }) {
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
+  const copyForWiki = async () => {
+    // Rich HTML pastes into a wiki editor as a real table with links;
+    // plain Markdown is the fallback for other apps.
+    const html = marked.parse(markdown) as string;
+    let ok = false;
+    try {
+      await navigator.clipboard.write([
+        new ClipboardItem({
+          "text/html": new Blob([html], { type: "text/html" }),
+          "text/plain": new Blob([markdown], { type: "text/plain" }),
+        }),
+      ]);
+      ok = true;
+    } catch {
+      // Some browsers refuse the async clipboard; copy a selection instead.
+      const holder = document.createElement("div");
+      holder.innerHTML = html;
+      holder.style.position = "fixed";
+      holder.style.left = "-10000px";
+      document.body.appendChild(holder);
+      const range = document.createRange();
+      range.selectNodeContents(holder);
+      const sel = window.getSelection();
+      sel?.removeAllRanges();
+      sel?.addRange(range);
+      ok = document.execCommand("copy");
+      sel?.removeAllRanges();
+      holder.remove();
+    }
+    setCopyState(ok ? "copied" : "failed");
+    window.setTimeout(() => setCopyState("idle"), 2500);
+  };
+  const download = () => {
+    const url = URL.createObjectURL(new Blob([markdown], { type: "text/markdown" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = file.split("/").pop() ?? "roadmap.md";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+  return (
+    <div className="roadmap-doc-actions">
+      <span className="roadmap-doc-file" title={file}>Saved as {file}</span>
+      <button type="button" className="roadmap-doc-btn primary" onClick={() => void copyForWiki()}>
+        {copyState === "copied"
+          ? "Copied, paste in your wiki"
+          : copyState === "failed"
+            ? "Couldn't copy, use Download"
+            : "Copy for your wiki"}
+      </button>
+      <button type="button" className="roadmap-doc-btn" onClick={download}>
+        Download .md
+      </button>
+    </div>
+  );
+}
+
 function AssistantContent({ content }: { content: string }) {
+  const doc = content.match(ROADMAP_DOC_RE);
+  if (doc) {
+    const markdown = content.slice(doc[0].length);
+    return (
+      <>
+        <RoadmapDocActions file={doc[1]} markdown={markdown} />
+        <div
+          className="chat-bubble roadmap-doc"
+          dangerouslySetInnerHTML={{ __html: marked.parse(markdown) as string }}
+        />
+      </>
+    );
+  }
   const files = [...content.matchAll(WROTE_RE)].map((m) => m[1]);
   const text = content.replace(WROTE_RE, "").trim();
   return (
@@ -377,6 +459,26 @@ function modelName(id: string): string {
 }
 
 const LONG_MESSAGE = 800;
+
+// Files added to a chat. The server keeps them with the item; a sent message
+// names its files in a trailing "[Attached: a.pdf, b.png]" line.
+const ATTACH_MAX_BYTES = 20 * 1024 * 1024;
+const ATTACH_ACCEPT = ".pdf,.png,.jpg,.jpeg,.gif,.webp,.txt,.md,.csv,.html,.htm,.json,.docx,.doc,.rtf";
+const ATTACHED_RE = /\n*\[Attached: ([^\]\n]+)\]$/;
+
+function splitAttached(content: string): { text: string; files: string[] } {
+  const m = content.match(ATTACHED_RE);
+  if (!m) return { text: content, files: [] };
+  return { text: content.slice(0, m.index), files: m[1].split(", ") };
+}
+
+function PaperclipIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.5 8.5a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9" />
+    </svg>
+  );
+}
 const FOLDED_PREVIEW = 240;
 
 export function Chat({
@@ -405,7 +507,9 @@ export function Chat({
   const logDecisionUrl =
     scope.kind === "opportunity"
       ? `${apiBase}/chat-turn-log-decision`
-      : `${apiBase}/log-decision`; // meetings-inbox falls here; log-decision won't be called for inbox
+      : `${apiBase}/log-decision`;
+  // Only a single opportunity or meeting has a log to save decisions into.
+  const canLogDecision = scope.kind === "opportunity" || scope.kind === "meeting";
 
   const [history, setHistory] = useState<ChatTurn[]>([]);
   const [draft, setDraft] = useState("");
@@ -420,9 +524,13 @@ export function Chat({
   const [reasonDraft, setReasonDraft] = useState("");
   const [logging, setLogging] = useState(false);
   const [logError, setLogError] = useState<string | null>(null);
-  const [chatState, setChatState] = useState<{ mode: "brainstorm" | null; topic?: string }>({ mode: null });
+  const [chatState, setChatState] = useState<{ mode: "brainstorm" | "stories" | null; topic?: string }>({ mode: null });
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  // Names of files already uploaded and waiting to go with the next message.
+  const [attachments, setAttachments] = useState<string[]>([]);
+  const [uploading, setUploading] = useState(0);
   const abortRef = useRef<AbortController | null>(null);
   const stoppedRef = useRef(false);
   const [activeModel, setActiveModel] = useState<string | null>(null);
@@ -472,6 +580,8 @@ export function Chat({
     if (scope.kind === "meeting") return `/api/meetings/${encodeURIComponent(scope.id)}/chat-state`;
     if (scope.kind === "tasks-inbox") return `/api/tasks-inbox/chat-state`;
     if (scope.kind === "onboarding") return null;
+    if (scope.kind === "roadmap") return `/api/roadmap/chat-state`;
+    if (scope.kind === "feedback") return `/api/feedback/chat-state`;
     return `/api/meetings-inbox/chat-state`;
   }, [scope]);
 
@@ -513,14 +623,50 @@ export function Chat({
     if (el) el.scrollTop = el.scrollHeight;
   }, [history, streamingText]);
 
-  // `start` asks Claude to open the conversation (onboarding): no PM turn.
+  const addFiles = useCallback(
+    async (files: File[]) => {
+      setError(null);
+      for (const file of files) {
+        if (file.size > ATTACH_MAX_BYTES) {
+          setError(`${file.name} is larger than 20 MB.`);
+          continue;
+        }
+        setUploading((n) => n + 1);
+        try {
+          const res = await fetch(`${apiBase}/attachments`, {
+            method: "POST",
+            headers: {
+              "content-type": "application/octet-stream",
+              "x-file-name": encodeURIComponent(file.name),
+            },
+            body: file,
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || typeof data.name !== "string") {
+            setError(`${file.name}: ${data.error ?? `upload failed (${res.status})`}`);
+          } else {
+            setAttachments((a) => [...a, data.name]);
+          }
+        } catch (err) {
+          setError(`${file.name}: ${(err as Error).message}`);
+        } finally {
+          setUploading((n) => n - 1);
+        }
+      }
+    },
+    [apiBase],
+  );
+
   const doSend = useCallback(
     async (rawMessage: string, opts?: { start?: boolean }) => {
-      const message = rawMessage.trim();
+      const text = rawMessage.trim();
       const start = opts?.start === true;
-      if ((!message && !start) || streaming || disabled) return;
-      const heavy = start ? null : heavyCommandOf(message);
+      if ((!text && attachments.length === 0 && !start) || streaming || uploading > 0 || disabled) return;
+      const heavy = start ? null : heavyCommandOf(text);
       if (heavy && !window.confirm(heavyCommandWarning(heavy))) return;
+      const note = attachments.length > 0 ? `[Attached: ${attachments.join(", ")}]` : "";
+      const message = [text, note].filter(Boolean).join("\n\n");
+      setAttachments([]);
 
       setDraft("");
       setError(null);
@@ -664,7 +810,7 @@ export function Chat({
       // /meeting created a new meeting).
       onTurnComplete?.();
     }
-  }, [apiBase, streaming, disabled, fetchPhaseStatus, onTurnComplete, refreshChatState, onOnboardingComplete]);
+  }, [apiBase, streaming, disabled, attachments, uploading, fetchPhaseStatus, onTurnComplete, refreshChatState, onOnboardingComplete]);
 
   // Onboarding opens with Claude's first question, once Claude is usable.
   useEffect(() => {
@@ -743,9 +889,14 @@ export function Chat({
   const slashFilter = useMemo(() => (onboarding ? null : parseSlashPrefix(draft)), [draft, onboarding]);
 
   const filteredCommands = useMemo(() => {
-    if (slashFilter === null) return [];
-    return SLASH_COMMANDS.filter((c) => c.name.startsWith(slashFilter));
-  }, [slashFilter]);
+    // The Feedback chat is plain conversation: no slash commands.
+    if (slashFilter === null || scope.kind === "feedback") return [];
+    return SLASH_COMMANDS.filter(
+      (c) =>
+        c.name.startsWith(slashFilter) &&
+        (scope.kind === "roadmap" ? ROADMAP_COMMANDS.includes(c.name) : c.name !== "roadmap"),
+    );
+  }, [slashFilter, scope.kind]);
 
   // Clamp selected index when the list changes.
   useEffect(() => {
@@ -862,6 +1013,23 @@ export function Chat({
           </button>
         </div>
       )}
+      {chatState.mode === "stories" && (
+        <div className="chat-brainstorm-badge">
+          <span>
+            <span className="chat-brainstorm-topic">Writing user stories.</span> Your messages go to the story writer.
+          </span>
+          <button
+            type="button"
+            className="chat-stories-close"
+            disabled={streaming}
+            onClick={() => {
+              void doSend("/story-writer-end");
+            }}
+          >
+            Close discussion
+          </button>
+        </div>
+      )}
       <div className="chat-log" ref={scrollRef}>
         {history.length === 0 && !streaming ? (
           <div className="chat-empty">
@@ -877,7 +1045,11 @@ export function Chat({
                   ? "Ask Claude about this meeting."
                   : scope.kind === "tasks-inbox"
                     ? "Ask Claude about your tasks."
-                    : "Add a meeting or ask across all of them."}
+                    : scope.kind === "roadmap"
+                      ? "Plan your roadmap with Claude."
+                      : scope.kind === "feedback"
+                        ? "Ask Claude about the feedback."
+                        : "Add a meeting or ask across all of them."}
             </p>
             <span className="chat-empty-sub">
               {onboarding
@@ -886,8 +1058,24 @@ export function Chat({
                 ? "Type /meeting then paste a transcript. Claude can see every meeting."
                 : scope.kind === "tasks-inbox"
                   ? "Claude can see all your tasks."
-                  : "Claude sees the whole folder. Type / for commands."}
+                  : scope.kind === "roadmap"
+                    ? "Claude sees every opportunity and can open its files. Type /roadmap for a Now / Next / Later doc."
+                    : scope.kind === "feedback"
+                      ? "Claude can read all feedback, its themes and your opportunities. Try: “What is growing this year?” or “Which themes have no opportunity yet?”"
+                      : "Claude sees the whole folder. Type / for commands."}
             </span>
+            {scope.kind === "roadmap" ? (
+              <button
+                type="button"
+                className="roadmap-doc-btn primary"
+                onClick={() => {
+                  const cmd = SLASH_COMMANDS.find((c) => c.name === "roadmap");
+                  if (cmd) runCommand(cmd);
+                }}
+              >
+                Draft Now / Next / Later
+              </button>
+            ) : null}
           </div>
         ) : null}
 
@@ -898,7 +1086,7 @@ export function Chat({
                 <AssistantContent content={turn.content} />
                 <div className="chat-actions">
                   <span className="chat-time">{formatTime(turn.ts)}</span>
-                  {!onboarding && !turn.logged_summary && editingTurnIdx !== idx ? (
+                  {!onboarding && canLogDecision && !turn.logged_summary && editingTurnIdx !== idx ? (
                     <button
                       type="button"
                       className="chat-decision-pill"
@@ -1008,14 +1196,24 @@ export function Chat({
                     Show all ({turn.content.split(/\s+/).length.toLocaleString()} words)
                   </button>
                 </div>
-              ) : (
+              ) : splitAttached(turn.content).text ? (
                 <div
                   className="chat-bubble"
                   dangerouslySetInnerHTML={{
-                    __html: marked.parse(turn.content) as string,
+                    __html: marked.parse(splitAttached(turn.content).text) as string,
                   }}
                 />
-              )}
+              ) : null}
+              {splitAttached(turn.content).files.length > 0 ? (
+                <div className="chat-attached">
+                  {splitAttached(turn.content).files.map((name) => (
+                    <span key={name} className="chat-file-chip">
+                      <PaperclipIcon />
+                      {name}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
               <span className="chat-time chat-user-time">{formatTime(turn.ts)}</span>
             </div>
           ),
@@ -1028,7 +1226,7 @@ export function Chat({
                 <div
                   className="chat-bubble"
                   dangerouslySetInnerHTML={{
-                    __html: marked.parse(streamingText) as string,
+                    __html: marked.parse(streamingText.replace(ROADMAP_DOC_RE, "")) as string,
                   }}
                 />
               ) : null}
@@ -1093,7 +1291,40 @@ export function Chat({
           </ul>
         ) : null}
         {onboarding ? null : <ConnectorNotice refreshKey={usageKey} />}
-        <div className="chat-composer">
+        <div
+          className="chat-composer"
+          onDragOver={(e) => {
+            if (e.dataTransfer.types.includes("Files")) e.preventDefault();
+          }}
+          onDrop={(e) => {
+            if (e.dataTransfer.files.length === 0) return;
+            e.preventDefault();
+            void addFiles([...e.dataTransfer.files]);
+          }}
+        >
+          {attachments.length > 0 || uploading > 0 ? (
+            <div className="chat-attach-row">
+              {attachments.map((name) => (
+                <span key={name} className="chat-file-chip">
+                  <PaperclipIcon />
+                  {name}
+                  <button
+                    type="button"
+                    className="chat-file-remove"
+                    aria-label={`Remove ${name}`}
+                    title="Do not send with this message"
+                    onClick={() => setAttachments((a) => a.filter((n) => n !== name))}
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+              {uploading > 0 ? <span className="chat-attach-note">Adding file…</span> : null}
+              <span className="chat-attach-note">
+                Files are sent to Claude: no secrets, no restricted-customer data.
+              </span>
+            </div>
+          ) : null}
           <textarea
             ref={inputRef}
             className="chat-input"
@@ -1103,11 +1334,37 @@ export function Chat({
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={onKeyDown}
+            onPaste={(e) => {
+              if (e.clipboardData.files.length === 0) return;
+              e.preventDefault();
+              void addFiles([...e.clipboardData.files]);
+            }}
             rows={2}
             disabled={streaming || disabled}
           />
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            hidden
+            accept={ATTACH_ACCEPT}
+            onChange={(e) => {
+              void addFiles([...(e.target.files ?? [])]);
+              e.target.value = "";
+            }}
+          />
           <div className="chat-input-actions">
             {onboarding ? null : <button
+              type="button"
+              className="chat-tool-btn chat-attach-btn"
+              title="Add files (PDF, images, text, HTML, Word). You can also drop or paste them."
+              aria-label="Add files"
+              disabled={streaming}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <PaperclipIcon />
+            </button>}
+            {onboarding || scope.kind === "feedback" ? null : <button
               type="button"
               className="chat-tool-btn"
               title="Commands"
@@ -1136,7 +1393,7 @@ export function Chat({
                 type="button"
                 className="chat-send"
                 onClick={send}
-                disabled={!draft.trim() || disabled}
+                disabled={(!draft.trim() && attachments.length === 0) || uploading > 0 || disabled}
                 title="Send (Enter)"
                 aria-label="Send"
               >

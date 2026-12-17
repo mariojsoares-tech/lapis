@@ -3,6 +3,7 @@ import { displayToolName, useProfile } from "./profile";
 import { Link, useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { Timeline, ThinkingLogDrawer } from "./Timeline";
 import { Chat, ClaudeMark } from "./Chat";
+import { MobilePaneTabs } from "./MobilePaneTabs";
 
 type Config = {
   active_opportunity: string | null;
@@ -54,6 +55,12 @@ export function ProductView() {
   const [chatMenuOpen, setChatMenuOpen] = useState(false);
   const [command, setCommand] = useState<{ name: string; nonce: number } | undefined>();
   const clearCommand = useCallback(() => setCommand(undefined), []);
+  // Phone width shows one pane at a time; a lifecycle action that hands a
+  // command to Claude brings the chat forward.
+  const [mobilePane, setMobilePane] = useState<"main" | "chat">("main");
+  useEffect(() => {
+    if (command) setMobilePane("chat");
+  }, [command]);
 
 
   const toggleChat = useCallback((open: boolean) => {
@@ -225,7 +232,21 @@ export function ProductView() {
   const selected = opportunities.find((o) => o.slug === active) ?? null;
 
   return (
-    <div className={`app app-product${chatOpen ? "" : " app-product-chat-closed"}`}>
+    <div
+      className={`app app-product${chatOpen ? "" : " app-product-chat-closed"}`}
+      data-mobile-pane={mobilePane}
+    >
+      <MobilePaneTabs
+        tabs={[
+          { id: "main", label: "Lifecycle" },
+          { id: "chat", label: "Claude" },
+        ]}
+        value={mobilePane}
+        onChange={(id) => {
+          if (id === "chat") toggleChat(true);
+          setMobilePane(id);
+        }}
+      />
       <main className="pane">
         <div className="pane-header product-header">
           <div className="product-header-left">
@@ -414,74 +435,6 @@ export function ProductView() {
         />
       ) : null}
 
-      {editingSlug ? (
-        <div className="modal-backdrop" onClick={() => setEditingSlug(null)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-head">
-              <span>Edit metadata · {editingSlug}</span>
-              <button
-                type="button"
-                className="modal-close"
-                onClick={() => setEditingSlug(null)}
-                aria-label="Close"
-              >
-                ×
-              </button>
-            </div>
-            <div className="modal-body">
-              <label className="rail-label">
-                Product
-                <select
-                  value={editProduct}
-                  onChange={(e) => setEditProduct(e.target.value)}
-                >
-                  <option value="" disabled>
-                    Select a product
-                  </option>
-                  {products.map((p) => (
-                    <option key={p} value={p}>
-                      {p}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="rail-label">
-                {roadmapLabel} link
-                <input
-                  type="url"
-                  value={editRoadmapUrl}
-                  onChange={(e) => setEditRoadmapUrl(e.target.value)}
-                />
-                {editRoadmapUrl.length > 0 &&
-                !isValidHttpUrl(editRoadmapUrl.trim()) ? (
-                  <span className="rail-hint">must be a valid http or https URL</span>
-                ) : null}
-              </label>
-            </div>
-            <div className="modal-foot">
-              <button
-                type="button"
-                className="header-button"
-                onClick={() => setEditingSlug(null)}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="rail-create"
-                onClick={saveEdit}
-                disabled={
-                  editSaving ||
-                  !editProduct ||
-                  !isValidHttpUrl(editRoadmapUrl.trim())
-                }
-              >
-                {editSaving ? "Saving…" : "Save"}
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
     </div>
   );
 }

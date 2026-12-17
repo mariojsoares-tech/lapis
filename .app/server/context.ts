@@ -13,11 +13,15 @@ export type LapisConfig = {
   spelling: "en-GB" | "en-US";
   segments: string[];
   models?: { default?: string; heavy?: string };
+  redaction?: { sensitive_topics?: boolean; blocked_terms?: string[] };
   integrations: {
     tracker?: { kind: string; base_url: string; design_project_key?: string };
     roadmap?: { kind: string; base_url?: string };
     docs?: { kind: string; space?: string };
     help_center_url?: string;
+    // The tool customer feedback lives in. `mcp_tools` lists the read-only
+    // connector tools the Feedback page may call, e.g. mcp__acme__list_items.
+    feedback?: { tool: string; mcp_tools: string[]; instructions?: string };
     analytics?: {
       tool: string;
       mcp_tools?: string[];
@@ -42,6 +46,15 @@ export const DEFAULT_CONFIG: LapisConfig = {
   segments: ["B2C", "B2B", "Enterprise"],
   integrations: {},
 };
+
+// The Feedback page only reads. A whole-server entry ("mcp__acme") or a tool
+// whose name says it changes something is refused.
+const WRITE_VERBS = /(^|[_-])(add|archive|assign|comment|create|delete|edit|link|merge|move|post|push|put|remove|send|set|unlink|update|upload|write)([_-]|$)/i;
+export function isReadOnlyTool(name: string): boolean {
+  const m = /^mcp__[A-Za-z0-9_-]+?__([A-Za-z0-9_-]+)$/.exec(name);
+  if (!m) return false;
+  return !WRITE_VERBS.test(m[1].replace(/([a-z])([A-Z])/g, "$1_$2"));
+}
 
 const ID_RE = /^[a-z0-9][a-z0-9-]{0,30}$/;
 
@@ -98,6 +111,15 @@ export function parseLapisYml(raw: string): { config: LapisConfig; errors: strin
     }
   }
 
+  if (doc.redaction !== undefined) {
+    if (!isObj(doc.redaction)) errors.push("redaction must be a mapping");
+    else {
+      const r = doc.redaction;
+      config.redaction = { sensitive_topics: r.sensitive_topics === true };
+      list("redaction.blocked_terms", r.blocked_terms, (l) => (config.redaction!.blocked_terms = l));
+    }
+  }
+
   if (doc.integrations !== undefined) {
     if (!isObj(doc.integrations)) errors.push("integrations must be a mapping");
     else parseIntegrations(doc.integrations, config, errors);
@@ -141,6 +163,21 @@ function parseIntegrations(src: Obj, config: LapisConfig, errors: string[]) {
   if (src.help_center_url !== undefined) {
     if (isStr(src.help_center_url)) out.help_center_url = src.help_center_url;
     else errors.push("integrations.help_center_url must be a string");
+  }
+
+  if (src.feedback !== undefined) {
+    const f = src.feedback;
+    if (!isObj(f) || !isStr(f.tool) || !isStrList(f.mcp_tools) || f.mcp_tools.length === 0) {
+      errors.push("integrations.feedback needs a string tool and a list of read-only mcp_tools");
+    } else {
+      const bad = f.mcp_tools.filter((t) => !isReadOnlyTool(t));
+      if (bad.length > 0) {
+        errors.push(`integrations.feedback.mcp_tools may only name single read tools (mcp__server__tool): ${bad.join(", ")}`);
+      } else {
+        out.feedback = { tool: f.tool, mcp_tools: f.mcp_tools };
+        if (isStr(f.instructions)) out.feedback.instructions = f.instructions;
+      }
+    }
   }
 
   if (src.analytics !== undefined) {

@@ -1,0 +1,126 @@
+{
+  "built": "2026-11-29T08:05:00.000Z",
+  "demo": true,
+  "areas": [
+    {
+      "id": "swaps",
+      "name": "Shift swaps",
+      "themes": [
+        {
+          "id": "swaps-requests",
+          "name": "Asking for a swap",
+          "description": "Staff want to request and confirm swaps in the app."
+        },
+        {
+          "id": "swaps-cover",
+          "name": "Finding cover",
+          "description": "Knowing who is free and trained."
+        },
+        {
+          "id": "swaps-audit",
+          "name": "Swap history",
+          "description": "A record of who changed what."
+        }
+      ]
+    },
+    {
+      "id": "approvals",
+      "name": "Approvals",
+      "themes": [
+        {
+          "id": "approvals-mobile",
+          "name": "Approving on mobile",
+          "description": "Managers decide requests away from a desk."
+        },
+        {
+          "id": "approvals-bulk",
+          "name": "Many at once",
+          "description": "Handling a queue of requests."
+        }
+      ]
+    },
+    {
+      "id": "payroll",
+      "name": "Payroll",
+      "themes": [
+        {
+          "id": "payroll-export-csv",
+          "name": "Getting hours out",
+          "description": "Moving worked hours into payroll."
+        },
+        {
+          "id": "payroll-export-errors",
+          "name": "Export errors",
+          "description": "Understanding why an export fails."
+        }
+      ]
+    },
+    {
+      "id": "schedule",
+      "name": "Scheduling",
+      "themes": [
+        {
+          "id": "schedule-copy",
+          "name": "Reusing a week",
+          "description": "Templates, copies and printing."
+        },
+        {
+          "id": "schedule-multisite",
+          "name": "Several sites",
+          "description": "Seeing and staffing more than one site."
+        }
+      ]
+    },
+    {
+      "id": "staff",
+      "name": "Staff",
+      "themes": [
+        {
+          "id": "staff-availability",
+          "name": "Availability",
+          "description": "When people can work."
+        },
+        {
+          "id": "staff-notify",
+          "name": "Notifications",
+          "description": "Being told at the right time."
+        }
+      ]
+    },
+    {
+      "id": "other",
+      "name": "Other",
+      "themes": [
+        {
+          "id": "other",
+          "name": "Unclear or one-off",
+          "description": "Feedback that fits no theme."
+        }
+      ]
+    }
+  ],
+  "assign": {
+    "FB-212": "swaps-requests",
+    "FB-214": "swaps-cover",
+    "FB-217": "swaps-audit",
+    "FB-198": "approvals-mobile",
+    "FB-201": "approvals-mobile",
+    "FB-186": "approvals-bulk",
+    "FB-150": "payroll-export-csv",
+    "FB-176": "payroll-export-csv",
+    "FB-209": "payroll-export-errors",
+    "FB-160": "payroll-export-csv",
+    "FB-205": "schedule-copy",
+    "FB-193": "schedule-copy",
+    "FB-211": "schedule-multisite",
+    "FB-182": "schedule-multisite",
+    "FB-207": "staff-availability",
+    "FB-171": "staff-availability",
+    "FB-216": "staff-notify",
+    "FB-190": "staff-notify",
+    "FB-145": "other",
+    "FB-130": "schedule-copy",
+    "FB-120": "staff-notify",
+    "FB-115": "payroll-export-csv"
+  }
+}

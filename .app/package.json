@@ -1,8 +1,11 @@
 {
   "name": "lapis",
   "private": true,
-  "version": "0.2.1",
+  "version": "2.0.0",
   "type": "module",
+  "main": "electron/main.mjs",
+  "productName": "Lapis",
+  "description": "Lapis",
   "engines": {
     "node": ">=20"
   },
@@ -13,7 +16,9 @@
     "web": "vite",
     "build": "vite build",
     "test:handshake": "node scripts/handshake-test.mjs",
-    "test": "tsx --test tests/*.test.ts"
+    "test": "tsx --test tests/*.test.ts",
+    "app:build": "node scripts/build-mac-app.mjs",
+    "app:install": "node scripts/build-mac-app.mjs --install"
   },
   "dependencies": {
     "chokidar": "^3.6.0",

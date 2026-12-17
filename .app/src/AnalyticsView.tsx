@@ -8,8 +8,12 @@ type BoldNumberTile = {
   description?: string;
   url?: string;
   current: number;
-  previous: number;
+  // null when there is no fair earlier period to compare against (e.g. a
+  // feature only just released); the card then shows period_label alone.
+  previous: number | null;
   period_label?: string;
+  // Appended to the number, e.g. "%" or "s". Omitted for plain counts.
+  unit?: string;
 };
 
 type LineTile = {
@@ -133,15 +137,24 @@ function formatNumber(n: number): string {
   return n.toLocaleString("en-US");
 }
 
-function percentChange(current: number, previous: number): { sign: 1 | -1 | 0; pct: number | null } {
-  if (previous === 0) {
-    if (current === 0) return { sign: 0, pct: null };
-    return { sign: 1, pct: null };
-  }
+// Below this earlier count a percentage misleads (106 vs 1 reads "+10500%"),
+// so count tiles show the plain difference ("+105") instead.
+const MIN_COUNT_BASE_FOR_PCT = 10;
+
+type Change = { sign: 1 | -1 | 0; pct: number | null; label: string };
+
+function percentChange(current: number, previous: number | null, unit?: string): Change {
+  if (previous === null) return { sign: 0, pct: null, label: "" };
   const delta = current - previous;
-  const pct = (Math.abs(delta) / previous) * 100;
   const sign = delta === 0 ? 0 : delta > 0 ? 1 : -1;
-  return { sign, pct };
+  if (previous === 0) {
+    return current === 0 ? { sign: 0, pct: null, label: "0%" } : { sign: 1, pct: null, label: "new" };
+  }
+  if (!unit && previous < MIN_COUNT_BASE_FOR_PCT) {
+    return { sign, pct: null, label: `${delta > 0 ? "+" : delta < 0 ? "−" : ""}${formatNumber(Math.abs(delta))}` };
+  }
+  const pct = (Math.abs(delta) / previous) * 100;
+  return { sign, pct, label: `${pct.toFixed(1)}%` };
 }
 
 function mean(xs: number[]): number {
@@ -204,10 +217,9 @@ function paletteFor(accent: string): string[] {
 }
 
 function BoldNumberCard({ tile, accent, footer }: { tile: BoldNumberTile; accent: string; footer?: ReactNode }) {
-  const { sign, pct } = percentChange(tile.current, tile.previous);
+  const { sign, label: pctStr } = percentChange(tile.current, tile.previous, tile.unit);
   const cls = sign === 1 ? "is-up" : sign === -1 ? "is-down" : "is-flat";
   const arrow = sign === 1 ? "↑" : sign === -1 ? "↓" : "→";
-  const pctStr = pct === null ? "new" : `${pct.toFixed(1)}%`;
   return (
     <article className="an-tile an-tile-bold" style={{ ["--an-accent" as string]: accent }}>
       <div className="an-tile-accent" aria-hidden="true" />
@@ -221,15 +233,21 @@ function BoldNumberCard({ tile, accent, footer }: { tile: BoldNumberTile; accent
         </h3>
         {tile.description ? <p className="an-tile-desc">{tile.description}</p> : null}
       </header>
-      <div className="an-bold-num">{formatNumber(tile.current)}</div>
+      <div className="an-bold-num">{formatNumber(tile.current)}{tile.unit ?? ""}</div>
+      {tile.previous === null ? (
+        <div className="an-bold-delta is-flat">
+          <span className="an-bold-prev">{tile.period_label}</span>
+        </div>
+      ) : (
       <div className={`an-bold-delta ${cls}`}>
         <span className="an-bold-arrow" aria-hidden="true">{arrow}</span>
         <span className="an-bold-pct">{pctStr}</span>
         <span className="an-bold-prev">
-          from {formatNumber(tile.previous)}
+          from {formatNumber(tile.previous)}{tile.unit ?? ""}
           {tile.period_label ? ` · ${tile.period_label}` : ""}
         </span>
       </div>
+      )}
       {footer}
     </article>
   );
@@ -922,7 +940,7 @@ type Kpi = {
   label: string;
   value: string;
   sub?: string;
-  delta?: { sign: 1 | -1 | 0; pct: number | null };
+  delta?: Change;
   spark?: number[];
   hero?: boolean;
 };
@@ -950,7 +968,7 @@ function buildScorecard(sections: Section[]): Kpi[] {
       key: "mau",
       label: "MAU",
       value: formatNumber(mau.current),
-      delta: percentChange(mau.current, mau.previous),
+      delta: percentChange(mau.current, mau.previous, mau.unit),
     });
   const dau = findTileByName<BoldNumberTile>(sections, "bold_number", /^dau$/i);
   if (dau && mau && mau.current > 0)
@@ -987,7 +1005,7 @@ function Scorecard({ kpis, accent }: { kpis: Kpi[]; accent: string }) {
               : "is-flat"
           : "is-flat";
         const arrow = k.delta ? (k.delta.sign === 1 ? "▲" : k.delta.sign === -1 ? "▼" : "→") : "";
-        const pctStr = k.delta ? (k.delta.pct === null ? "new" : `${k.delta.pct.toFixed(1)}%`) : "";
+        const pctStr = k.delta ? k.delta.label : "";
         return (
           <div
             key={k.key}
@@ -1015,7 +1033,7 @@ function Scorecard({ kpis, accent }: { kpis: Kpi[]; accent: string }) {
 // Only bold-number tiles have a clean period-over-period delta; everything
 // else is "none" and falls back to the watch list.
 function tileDirection(tile: Tile): "up" | "down" | "none" {
-  if (tile.type === "bold_number") {
+  if (tile.type === "bold_number" && tile.previous !== null) {
     if (tile.current > tile.previous) return "up";
     if (tile.current < tile.previous) return "down";
   }
@@ -1025,10 +1043,10 @@ function tileDirection(tile: Tile): "up" | "down" | "none" {
 // "DAU is up 71.7%" / "Files Sent is up (new)" — labels the active branch.
 function playbookNote(tile: Tile): string | undefined {
   if (tile.type !== "bold_number") return undefined;
-  const { sign, pct } = percentChange(tile.current, tile.previous);
+  const { sign, pct, label } = percentChange(tile.current, tile.previous, tile.unit);
   if (sign === 0) return undefined;
   const dir = sign === 1 ? "up" : "down";
-  const amt = pct === null ? "(new)" : `${pct.toFixed(1)}%`;
+  const amt = pct === null && label === "new" ? "(new)" : label;
   return `${tile.name} is ${dir} ${amt}`;
 }
 
@@ -1120,14 +1138,16 @@ export function NeedsAttentionPanel({
     .flatMap((s) => s.tiles)
     .filter((t): t is Extract<Tile, { type: "bold_number" }> => t.type === "bold_number")
     .map((t) => {
-      const { sign, pct } = percentChange(t.current, t.previous);
-      const isNew = pct === null;
+      const { sign, pct, label } = percentChange(t.current, t.previous, t.unit);
+      // Tiles whose earlier value is too small for a percentage are not ranked.
+      const isNew = label === "new";
       const action = (sign === 1 ? t.playbook?.rising : t.playbook?.falling)?.[0];
       return {
         name: t.name,
         sign,
         pct,
         isNew,
+        label,
         periodLabel: t.period_label,
         action,
         rank: isNew ? NEW_RANK : pct ?? 0,
@@ -1163,7 +1183,7 @@ export function NeedsAttentionPanel({
           <ol className="an-attention-list">
             {movers.map((m, i) => {
               const up = m.sign === 1;
-              const delta = m.isNew ? "new" : `${up ? "↑" : "↓"} ${(m.pct ?? 0).toFixed(1)}%`;
+              const delta = m.isNew ? "new" : `${up ? "↑" : "↓"} ${m.label}`;
               return (
                 <li key={i} className="an-attention-row">
                   <span className="an-attention-rank">{i + 1}</span>
@@ -1184,8 +1204,8 @@ export function NeedsAttentionPanel({
   );
 }
 
-// Home's analytics card: the dashboard's state-of-the-app numbers plus the
-// movers that need attention, each with its suggested action.
+// Home's analytics card: the dashboard's state-of-the-app numbers. The movers
+// that need attention sit beside Today (see HomeView).
 export function HomeAnalyticsPanel({ data }: { data: DashboardData }) {
   const kpis = buildScorecard(data.sections);
   const accent = accentFor(data.sections[0] ?? { heading: "", tiles: [] }, 0).hex;
@@ -1203,7 +1223,6 @@ export function HomeAnalyticsPanel({ data }: { data: DashboardData }) {
         </Link>
       </header>
       <Scorecard kpis={kpis} accent={accent} />
-      <NeedsAttentionPanel sections={data.sections} className="is-home is-embedded" />
     </section>
   );
 }
@@ -1325,8 +1344,9 @@ export function AnalyticsView() {
     }
   }
 
+  // A single dashboard needs no tab bar.
   const tabs = useMemo(
-    () => (
+    () => list.length <= 1 ? null : (
       <nav className="an-tabs" aria-label="Analytics dashboards">
         {list.map((d) => (
           <NavLink
@@ -1501,7 +1521,7 @@ export function AnalyticsView() {
       ) : null}
 
       <section className="an-section an-attention-section">
-        <NeedsAttentionPanel sections={data.sections} />
+        <NeedsAttentionPanel sections={data.sections} className="is-home is-embedded" />
       </section>
 
       {northStar ? (
@@ -1548,7 +1568,7 @@ export function AnalyticsView() {
           );
           const summary =
             bolds.length > 0
-              ? bolds.slice(0, 4).map((t) => `${t.name} ${formatNumber(t.current)}`).join(" · ")
+              ? bolds.slice(0, 4).map((t) => `${t.name} ${formatNumber(t.current)}${t.unit ?? ""}`).join(" · ")
               : `${remaining.length} chart${remaining.length > 1 ? "s" : ""}`;
           return (
             <details

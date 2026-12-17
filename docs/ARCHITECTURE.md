@@ -74,6 +74,7 @@ The opportunity card's filename is not fixed. Newer cards are date-prefixed (`<d
 | `/product/:slug/present` | `PresentView` | Full-screen Present mode |
 | `/meetings`, `/meetings/:id` | `MeetingsView` | Meetings rail (calendar and search), detail, chat |
 | `/tasks`, `/tasks/:id` | `TasksView` | List-first tasks; detail and chat open as drawers |
+| `/feedback` | `FeedbackView` | Local copy of the feedback tool: search, filters, themes, map, trend, chat. Says so when no tool is configured |
 | `/analytics`, `/analytics/:slug` | `AnalyticsView` | Dashboard snapshots |
 | `/competitor-watch`, `/competitor-watch/:domain` | `CompetitorWatchView` | One tab per configured domain |
 | `*` | redirect to `/` | |
@@ -100,6 +101,8 @@ Until the workspace has a `lapis.yml`, every route except `/welcome` redirects t
 | `PresentView.tsx` | Present mode |
 | `MeetingsView.tsx`, `MeetingDetail.tsx` | Meetings |
 | `TasksView.tsx` | Tasks |
+| `FeedbackView.tsx`, `FeedbackMap.tsx`, `FeedbackTrend.tsx` | Feedback page |
+| `MobilePaneTabs.tsx` | Content / chat switch at phone width |
 | `AnalyticsView.tsx` | Dashboards, plus `HomeAnalyticsPanel` and `NeedsAttentionPanel` |
 | `CompetitorWatchView.tsx` | Competitor watch |
 | `index.css` | All styling. Theme tokens are `--lapis-*` at `:root` (light only) |
@@ -114,6 +117,7 @@ Until the workspace has a `lapis.yml`, every route except `/welcome` redirects t
 | `claude-status.ts` | `getClaudeStatus`: runs `claude --version`, then a cheap sign-in check (`claude -p` with "reply with the single word OK"), cached for five minutes |
 | `competitor-sync.ts` | `syncCompetitorDomains`: makes `_data/competitor-watch/` match `lapis.yml` (see "Competitor watch") |
 | `analytics.ts` | `deriveMcpTools`: turns the configured tool name into the connector allowlist entries used by the refresh script |
+| `feedback.ts` | Feedback page: read-only sync, theme grouping and chat (`_data/feedback/`). `mcp_tools` must name single read tools (`isReadOnlyTool`) |
 | `demo-seed.ts` | `seedDemo`: copies the demo workspace and shifts every date so the data looks current |
 
 ## Product lifecycle
@@ -243,13 +247,17 @@ Enabled only when `integrations.analytics` is configured. A dashboard is one JSO
 
 Research, council, positioning and measurement cards have "Share as page". `POST /api/opportunities/:slug/cards/share` runs `_bin/share-card.sh` in two phases: Claude (Read only) emits HTML between markers and the script writes it to `_data/share/`; a second run publishes it as a private claude.ai artifact and the URL is stored so re-sharing updates the same link. `_bin/share-page-style.md` holds the house style (outside `_templates/`, whose files are copied into every new opportunity). It depends on `CLAUDE_CODE_ENTRYPOINT=claude-desktop`, an undocumented CLI switch, so it may break after a CLI update.
 
+## Attachments, roadmap chat, backup, Mac app
+
+Files added to a chat are stored in that item's `attachments/` folder; the turn gets a `Read` rule for that folder only and loses `WebSearch` and `WebFetch`, because a file can carry instructions. The roadmap chat reads opportunity folders under the same no-web rule. The daily backup (`backup_dir` in `_config.yml`) never creates the folder and refuses one inside the workspace. `npm run app:build` bundles the server with esbuild into `.app/electron/build/`; the app sets `LAPIS_APP_ROOT` and `LAPIS_WEB_DIST`.
+
 ## Demo mode
 
 `LAPIS_DEMO=1` (set by `npm run demo`) does three things: `GET /api/profile` reports `demo: true`; competitor-watch and analytics refresh return 403 and the weekly auto-refresh does not run; and background phase summaries are skipped, so the seeded summaries stay. Chat and skills still call the CLI. The fictional "Tandem" workspace lives in `examples/demo-workspace/` and is only ever read: `seedDemo` copies it to `.demo-run/` and shifts every date by the same offset so "due tomorrow" stays plausible.
 
 ## Theme
 
-Light only. Fonts come from a Google Fonts import: Montserrat Alternates for headings, Montserrat for body, Roboto Mono for data. Tokens are `--lapis-*` at `:root`. Conventions: sentence case, no em dashes in UI text (use `·`), and the PM's own spelling preference comes from `lapis.yml`.
+Light only. Solid tonal surfaces with a left sidebar (a bottom bar at phone width). Fonts come from a Google Fonts import. Tokens are `--lapis-*` at `:root`. Conventions: sentence case, no em dashes in UI text (use `·`), and the PM's own spelling preference comes from `lapis.yml`.
 
 ## Sharp edges
 
